@@ -1,0 +1,17 @@
+# WorkBuddy 本地项目数据（不上传）
+.workbuddy/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 构建 / 测试临时产物
+.syntax_check.js
+_preview*
+_*.png
+.chrome*/
+
+# 系统文件
+.DS_Store
+Thumbs.db

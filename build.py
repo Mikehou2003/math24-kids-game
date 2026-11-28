@@ -1,0 +1,57 @@
+# -*- coding: utf-8 -*-
+"""把题库注入 HTML 模板，生成可直接双击运行的单文件游戏。"""
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+BASE = Path(__file__).parent
+bank = json.loads((BASE / 'bank.json').read_text(encoding='utf-8'))
+
+# ---------- 题库校验：每一步的操作数必须来自当前手牌，且运算结果正确 ----------
+def expected(x, op, y):
+    if op == '+': return x + y
+    if op == '-': return x - y
+    if op == '×': return x * y
+    if op == '÷':
+        if y == 0 or x % y != 0: raise ValueError('非整除')
+        return x // y
+    raise ValueError('未知运算符 ' + op)
+
+checked = 0
+for lv, arr in bank.items():
+    for q in arr:
+        c = Counter(q['n'])
+        assert len(q['n']) == 4 and len(q['steps']) == 3, (lv, q['key'])
+        for x, op, y, r in q['steps']:
+            if x == y:
+                assert c[x] >= 2, (q['key'], '重复牌不足', x)
+                c[x] -= 2
+            else:
+                assert c[x] >= 1 and c[y] >= 1, (q['key'], '操作数不在手牌', x, y)
+                c[x] -= 1; c[y] -= 1
+            assert expected(x, op, y) == r, (q['key'], '运算错误', x, op, y, r)
+            assert r >= 0, (q['key'], '出现负数中间值')
+            c[r] += 1
+        left = {k: v for k, v in c.items() if v > 0}
+        assert left == {24: 1}, (q['key'], '最终结果不是 24', left)
+        assert q['h1'] and q['h2'] and q['tags'], (q['key'], '缺少思路文案')
+        checked += 1
+print(f'题库校验通过：{checked} 道题，全部每步运算正确、手牌使用合法、结果等于 24')
+
+# ---------- 注入 ----------
+tpl = (BASE / 'game.template.html').read_text(encoding='utf-8')
+assert '__BANK_JSON__' in tpl, '模板缺少占位符'
+data = json.dumps(bank, ensure_ascii=False, separators=(',', ':'))
+assert '</script' not in data.lower(), '题库内容包含危险字符串'
+html = tpl.replace('__BANK_JSON__', data)
+out = BASE / '24点挑战赛.html'
+out.write_text(html, encoding='utf-8')
+print(f'已生成 {out.name}（{len(html.encode("utf-8")) // 1024} KB，单文件、无需联网/服务器）')
+
+# ---------- 抽出 JS 供 node 语法检查 ----------
+scripts = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S)
+js = [s for s in scripts if 'const BANK' in s]
+assert len(js) == 1, '未能定位主脚本'
+(BASE / '.syntax_check.js').write_text(js[0], encoding='utf-8')
+print('已抽出主脚本供语法检查')

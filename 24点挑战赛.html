@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>24点小达人 · 三年级竞赛特训</title>
+<style>
+:root{
+  --orange:#FF6B4A; --orange-d:#E85436; --yellow:#FFC94A; --yellow-d:#F0AC26;
+  --blue:#5B8FF9; --blue-d:#3D6FE0; --green:#4EC5A8; --green-d:#2FA98C;
+  --purple:#9B7BF0; --ink:#33384D; --ink2:#6B7189; --line:#E9ECF5;
+  --bg1:#EAF4FF; --bg2:#FFF3E6; --card:#FFFFFF;
+  --shadow:0 8px 0 rgba(51,56,77,.10), 0 14px 30px rgba(91,143,249,.14);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  color:var(--ink); min-height:100vh; overflow-x:hidden;
+  background:linear-gradient(135deg,var(--bg1) 0%,#F7F0FF 45%,var(--bg2) 100%);
+}
+body::before,body::after{content:"";position:fixed;border-radius:50%;z-index:0;pointer-events:none}
+body::before{width:340px;height:340px;background:rgba(91,143,249,.10);top:-120px;left:-90px}
+body::after{width:420px;height:420px;background:rgba(255,201,74,.13);bottom:-180px;right:-120px}
+.wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:20px 18px 60px}
+.view{display:none;animation:fade .35s ease}
+.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.6) rotate(-10deg);opacity:0}70%{transform:scale(1.08) rotate(2deg)}100%{transform:scale(1);opacity:1}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes starfall{0%{transform:translateY(-20px) rotate(0);opacity:1}100%{transform:translateY(320px) rotate(360deg);opacity:0}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+
+/* ---------- 通用 ---------- */
+.btn{
+  border:0;cursor:pointer;font-family:inherit;font-weight:800;color:#fff;
+  border-radius:18px;padding:14px 26px;font-size:17px;letter-spacing:.5px;
+  box-shadow:0 6px 0 rgba(0,0,0,.14),0 10px 18px rgba(0,0,0,.08);
+  transition:transform .12s,box-shadow .12s,filter .12s;
+}
+.btn:hover{filter:brightness(1.06);transform:translateY(-2px)}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.14)}
+.btn.orange{background:linear-gradient(180deg,#FF8466,var(--orange))}
+.btn.blue{background:linear-gradient(180deg,#7BA6FF,var(--blue))}
+.btn.green{background:linear-gradient(180deg,#6FD8BC,var(--green))}
+.btn.yellow{background:linear-gradient(180deg,#FFDC7A,var(--yellow));color:#8A5A00}
+.btn.ghost{background:#fff;color:var(--ink2);box-shadow:0 4px 0 var(--line),0 8px 16px rgba(0,0,0,.05);border:2px solid var(--line)}
+.btn.sm{padding:10px 16px;font-size:14px;border-radius:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.panel{background:var(--card);border-radius:26px;box-shadow:var(--shadow);padding:24px}
+.pill{display:inline-block;background:#fff;border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;color:var(--ink2)}
+
+/* ---------- 首页 ---------- */
+.hero{text-align:center;padding:22px 0 10px;position:relative}
+.mascot{font-size:62px;display:inline-block;animation:float 3s ease-in-out infinite;filter:drop-shadow(0 8px 8px rgba(0,0,0,.12))}
+.hero h1{font-size:36px;margin:6px 0 4px;letter-spacing:1px;
+  background:linear-gradient(90deg,var(--orange),#FF9B3D,var(--blue));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0;color:var(--ink2);font-size:15px;font-weight:600}
+.hero .tagline{margin-top:10px;font-size:13px;color:#8A90A8}
+.home-actions{display:flex;gap:10px;justify-content:center;margin:14px 0 20px;flex-wrap:wrap}
+
+.section-title{font-size:18px;font-weight:900;margin:22px 0 12px;display:flex;align-items:center;gap:8px}
+.section-title small{font-weight:600;font-size:13px;color:var(--ink2);margin-left:auto}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.level{
+  border:3px solid transparent;border-radius:24px;padding:18px 16px;cursor:pointer;background:#fff;
+  box-shadow:0 6px 0 rgba(51,56,77,.07),0 10px 22px rgba(91,143,249,.10);
+  transition:transform .16s,box-shadow .16s,border-color .16s;position:relative;overflow:hidden;
+}
+.level:hover{transform:translateY(-4px)}
+.level.sel{border-color:var(--c);box-shadow:0 6px 0 var(--c),0 14px 26px rgba(0,0,0,.12);transform:translateY(-3px)}
+.level .lv-emoji{font-size:34px;display:block}
+.level h3{margin:6px 0 4px;font-size:20px}
+.level .desc{font-size:12.5px;color:var(--ink2);line-height:1.6;min-height:40px}
+.level .lv-badge{position:absolute;top:12px;right:12px;background:var(--c);color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px}
+.level .lv-progress{margin-top:10px;font-size:12px;font-weight:700;color:var(--c)}
+
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mode{
+  border:3px solid var(--line);border-radius:20px;padding:14px 12px;cursor:pointer;background:#fff;text-align:center;
+  transition:transform .15s,border-color .15s,background .15s;
+}
+.mode:hover{transform:translateY(-3px)}
+.mode.sel{border-color:var(--blue);background:#F2F7FF}
+.mode .m-emoji{font-size:26px;display:block}
+.mode b{display:block;margin:4px 0 2px;font-size:15px}
+.mode span{font-size:11.5px;color:var(--ink2);line-height:1.5;display:block}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
+.stat{background:#fff;border-radius:18px;padding:14px 10px;text-align:center;box-shadow:0 4px 0 rgba(51,56,77,.06)}
+.stat .num{font-size:26px;font-weight:900;color:var(--blue);line-height:1.1}
+.stat .lbl{font-size:11.5px;color:var(--ink2);margin-top:4px;font-weight:600}
+.start-row{text-align:center;margin-top:26px}
+.start-row .btn{font-size:21px;padding:18px 56px;border-radius:22px}
+.tip-under{text-align:center;font-size:12.5px;color:#9AA0B5;margin-top:12px}
+
+/* ---------- 游戏页 ---------- */
+.topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.topbar .grow{flex:1}
+.hud{background:#fff;border-radius:16px;padding:9px 14px;font-weight:800;font-size:14px;box-shadow:0 4px 0 rgba(51,56,77,.06);white-space:nowrap}
+.hud span{color:var(--blue)}
+.hud.combo{background:linear-gradient(180deg,#FFE9A8,#FFD566);color:#8A5A00}
+.hud.timer{background:linear-gradient(180deg,#E8F0FF,#D6E5FF);color:var(--blue-d)}
+.hud.danger{background:linear-gradient(180deg,#FFD9D0,#FFBBA8);color:#C33B1C;animation:pulse .8s infinite}
+.timebar{height:10px;background:#E9ECF5;border-radius:99px;overflow:hidden;margin-bottom:16px}
+.timebar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--yellow));transition:width .3s linear}
+.timebar i.warn{background:linear-gradient(90deg,var(--yellow),var(--orange))}
+
+.board{background:var(--card);border-radius:28px;box-shadow:var(--shadow);padding:22px;position:relative}
+.q-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.q-head .goal{font-size:15px;font-weight:800;color:var(--ink2)}
+.q-head .goal b{color:var(--orange);font-size:22px}
+.howto{margin:10px 0 4px;background:#FFF8E8;border:2px dashed #FFD98A;border-radius:14px;padding:9px 14px;font-size:13px;font-weight:700;color:#9A6B12;text-align:center}
+
+.cards{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;min-height:132px;align-items:center;margin:18px 0 10px}
+.card{
+  width:104px;height:124px;border-radius:22px;cursor:pointer;position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:#fff;font-size:46px;font-weight:900;user-select:none;
+  background:linear-gradient(160deg,#7BA6FF,var(--blue));
+  box-shadow:0 7px 0 var(--blue-d),0 12px 20px rgba(91,143,249,.28);
+  transition:transform .15s,box-shadow .15s,filter .15s;
+  animation:pop .35s ease both;
+}
+.card:nth-child(2){background:linear-gradient(160deg,#FF9A7D,var(--orange));box-shadow:0 7px 0 var(--orange-d),0 12px 20px rgba(255,107,74,.28)}
+.card:nth-child(3){background:linear-gradient(160deg,#6FD8BC,var(--green));box-shadow:0 7px 0 var(--green-d),0 12px 20px rgba(78,197,168,.28)}
+.card:nth-child(4){background:linear-gradient(160deg,#B69AF7,var(--purple));box-shadow:0 7px 0 #7B5AD0,0 12px 20px rgba(155,123,240,.28)}
+.card .idx{position:absolute;top:8px;left:12px;font-size:11px;opacity:.75;font-weight:700}
+.card .tag{position:absolute;bottom:8px;font-size:10px;font-weight:800;background:rgba(255,255,255,.25);padding:2px 8px;border-radius:99px}
+.card:hover{transform:translateY(-5px)}
+.card.sel{transform:translateY(-12px) scale(1.06);outline:5px solid var(--yellow);outline-offset:3px;filter:brightness(1.08)}
+.card.sel::after{content:"✓";position:absolute;top:-14px;right:-10px;width:32px;height:32px;background:var(--yellow);color:#8A5A00;border-radius:50%;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #D99B15}
+.card.justmade{animation:pop .4s ease both}
+
+.ops{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:6px 0 12px}
+.op{
+  width:66px;height:66px;border:0;border-radius:20px;cursor:pointer;font-size:34px;font-weight:900;color:#fff;
+  font-family:inherit;background:linear-gradient(180deg,#FFD97A,var(--yellow));color:#8A5A00;
+  box-shadow:0 6px 0 var(--yellow-d),0 10px 18px rgba(240,172,38,.22);
+  transition:transform .12s,box-shadow .12s,filter .12s;
+}
+.op:hover{filter:brightness(1.05);transform:translateY(-3px)}
+.op:active{transform:translateY(4px);box-shadow:0 2px 0 var(--yellow-d)}
+.op.ready{animation:pulse 1s infinite}
+
+.trail-wrap{background:#F7F9FF;border:2px solid var(--line);border-radius:18px;padding:12px 14px;min-height:62px}
+.trail-title{font-size:12px;font-weight:800;color:#9AA0B5;margin-bottom:7px;letter-spacing:1px}
+.trail{display:flex;gap:8px;flex-wrap:wrap;align-items:center;min-height:30px}
+.step{background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 11px;font-size:14px;font-weight:800;color:var(--ink);animation:pop .3s ease both}
+.step b{color:var(--orange)}
+.trail .empty{font-size:13px;color:#B0B6C8;font-weight:600}
+
+.tools{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.coach-box{display:flex;gap:12px;align-items:flex-start;background:linear-gradient(120deg,#F1F7FF,#FFF8EC);border:2px solid #DCE9FF;border-radius:20px;padding:14px 16px;margin-top:16px}
+.coach-box .face{font-size:34px;line-height:1;animation:float 3s ease-in-out infinite}
+.coach-box .ctext{flex:1}
+.coach-box .ctitle{font-size:12px;font-weight:900;color:var(--blue);letter-spacing:1px;margin-bottom:4px}
+.coach-box .cbody{font-size:14px;font-weight:700;line-height:1.65;color:var(--ink)}
+.coach-box .cbody em{color:var(--orange);font-style:normal}
+.hint-level{margin-top:10px;border-top:2px dashed #DCE9FF;padding-top:10px;font-size:13.5px;line-height:1.75;color:var(--ink2);font-weight:600}
+.hint-level div{margin-bottom:6px;animation:fade .3s ease}
+.hint-level b{color:var(--purple)}
+
+/* ---------- 弹层 ---------- */
+.mask{position:fixed;inset:0;background:rgba(35,40,60,.55);z-index:50;display:none;align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)}
+.mask.on{display:flex}
+.modal{background:#fff;border-radius:28px;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.3);animation:pop .35s ease both}
+.modal h2{margin:0 0 6px;font-size:26px;text-align:center}
+.modal .sub{text-align:center;color:var(--ink2);font-size:14px;font-weight:600;margin-bottom:18px}
+.result-hero{text-align:center;font-size:66px;line-height:1;animation:float 2.5s ease-in-out infinite}
+.stars{text-align:center;font-size:34px;letter-spacing:6px;margin:6px 0 10px}
+.scoreline{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.scoreline div{background:#F7F9FF;border-radius:16px;padding:12px 8px;text-align:center}
+.scoreline b{display:block;font-size:22px;color:var(--blue)}
+.scoreline span{font-size:11.5px;color:var(--ink2);font-weight:700}
+.review{background:#FFF9EC;border:2px solid #FFE1A6;border-radius:20px;padding:16px;margin:14px 0}
+.review h4{margin:0 0 10px;font-size:16px;color:#A26B00}
+.sol-step{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:15px;font-weight:800}
+.sol-step .no{width:26px;height:26px;border-radius:50%;background:var(--yellow);color:#8A5A00;display:flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.sol-step .eq{background:#fff;border:2px solid #FFE1A6;border-radius:12px;padding:6px 12px;flex:1}
+.tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.tags span{background:#fff;border:2px solid #FFD98A;color:#A26B00;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:800}
+.mytrail{margin-top:10px;font-size:13px;color:var(--ink2);font-weight:600;line-height:1.7}
+.insight{background:#EEF5FF;border-left:5px solid var(--blue);border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:700;line-height:1.7;margin-top:12px}
+.modal-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+
+/* 秘籍 */
+.coach-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.coach-card{background:#F7F9FF;border:2px solid var(--line);border-radius:18px;padding:14px}
+.coach-card h4{margin:0 0 6px;font-size:15px;color:var(--blue)}
+.coach-card p{margin:0;font-size:13px;line-height:1.7;color:var(--ink2);font-weight:600}
+.coach-card .big{font-size:19px;font-weight:900;color:var(--orange);display:block;margin-top:6px}
+.method{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,#FFF3E6,#F1F7FF);border-radius:16px;padding:11px 14px;margin:8px 0;font-size:13.5px;font-weight:700}
+.method .n{width:28px;height:28px;flex:none;border-radius:50%;background:var(--orange);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+.stars-fly{position:fixed;pointer-events:none;z-index:99;font-size:30px}
+
+/* 小结 */
+.summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:16px 0}
+.summary-grid div{background:#F7F9FF;border-radius:16px;padding:14px;text-align:center}
+.summary-grid b{display:block;font-size:26px;color:var(--orange)}
+.summary-grid span{font-size:12px;color:var(--ink2);font-weight:700}
+
+.toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);z-index:80;background:#fff;border:3px solid var(--yellow);border-radius:16px;padding:12px 22px;font-weight:800;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.16);display:none;animation:pop .3s ease}
+.toast.on{display:block}
+.toast.bad{border-color:var(--orange);color:var(--orange-d)}
+
+@media(max-width:680px){
+  .levels,.modes,.stats,.coach-grid{grid-template-columns:repeat(2,1fr)}
+  .hero h1{font-size:27px}
+  .card{width:78px;height:96px;font-size:34px;border-radius:18px}
+  .cards{gap:10px}
+  .op{width:56px;height:56px;font-size:28px}
+  .wrap{padding:14px 12px 40px}
+  .panel{padding:16px}
+  .scoreline{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:400px){.levels,.modes{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ============ 首页 ============ -->
+<div id="home" class="view on">
+  <div class="hero">
+    <span class="mascot">🦉</span>
+    <h1>24点小达人</h1>
+    <p>三年级数学 · 24点竞赛特训营</p>
+    <div class="tagline">把 4 张牌用 + − × ÷ 连起来，算出 24！</div>
+  </div>
+  <div class="home-actions">
+    <button class="btn yellow sm" onclick="openCoach()">📖 24点秘籍 · 学思路</button>
+    <button class="btn ghost sm" onclick="toggleMute()" id="muteBtn">🔊 音效开</button>
+    <button class="btn ghost sm" onclick="resetStats()">🧹 清空成绩</button>
+  </div>
+
+  <div class="section-title">🎯 第一步：选等级 <small id="lvHint">难度会一点点升级</small></div>
+  <div class="levels" id="levelList"></div>
+
+  <div class="section-title">⚡ 第二步：选练法 <small>想练难题就选「难题特训」</small></div>
+  <div class="modes" id="modeList"></div>
+
+  <div class="stats" id="statBox"></div>
+
+  <div class="start-row">
+    <button class="btn orange" onclick="startGame()">🚀 开始挑战</button>
+    <div class="tip-under" id="startTip"></div>
+  </div>
+</div>
+
+<!-- ============ 游戏页 ============ -->
+<div id="game" class="view">
+  <div class="topbar">
+    <button class="btn ghost sm" onclick="quitGame()">← 返回</button>
+    <div class="hud" id="hudLevel">🌱 入门</div>
+    <div class="hud" id="hudNo">第 1 题</div>
+    <div class="hud timer" id="hudTimer">⏱ 0 秒</div>
+    <div class="hud combo" id="hudCombo">🔥 连对 0</div>
+    <div class="grow"></div>
+    <div class="hud" id="hudScore">⭐ 0 分</div>
+  </div>
+  <div class="timebar"><i id="timeFill"></i></div>
+
+  <div class="board">
+    <div class="q-head">
+      <div class="goal">用这 4 个数算出 <b>24</b></div>
+      <div class="pill" id="qTag">💡 难度标记</div>
+    </div>
+    <div class="howto">👆 点两张数字牌 → 点一个运算符号 → 合成新牌，一直算到只剩 <b>24</b> 就赢啦！</div>
+
+    <div class="cards" id="cardBox"></div>
+    <div class="ops" id="opBox"></div>
+
+    <div class="trail-wrap">
+      <div class="trail-title">🧩 我的解题步骤（每一步都是思路）</div>
+      <div class="trail" id="trailBox"><span class="empty">还没有开始，先选两张牌吧～</span></div>
+    </div>
+
+    <div class="tools">
+      <button class="btn ghost sm" onclick="undo()">↩️ 撤销一步</button>
+      <button class="btn ghost sm" onclick="resetQ()">🔄 重新来</button>
+      <button class="btn yellow sm" id="hintBtn" onclick="giveHint()">💡 提示 0/3</button>
+      <button class="btn ghost sm" onclick="openCoach()">📖 看秘籍</button>
+      <button class="btn ghost sm" onclick="skipQ()">⏭ 看答案 / 换一题</button>
+    </div>
+
+    <div class="coach-box">
+      <div class="face">🦉</div>
+      <div class="ctext">
+        <div class="ctitle">思路小助手 · 猫头鹰老师</div>
+        <div class="cbody" id="coachText">先别急着乱试！想想 24 可以拆成 <em>3×8</em>、<em>4×6</em>、<em>2×12</em>，找找手里的牌能凑出哪一对。</div>
+        <div class="hint-level" id="hintBox"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+
+<!-- ============ 复盘弹层 ============ -->
+<div class="mask" id="reviewMask">
+  <div class="modal" id="reviewBox"></div>
+</div>
+
+<!-- ============ 秘籍弹层 ============ -->
+<div class="mask" id="coachMask">
+  <div class="modal">
+    <h2>📖 24点秘籍</h2>
+    <div class="sub">猫头鹰老师的解题思路课 · 学会方法，难题就不难了</div>
+    <div class="method"><span class="n">1</span><span><b>倒着想</b>：别从 4 个数硬凑，先从 24 往回拆。</span></div>
+    <div class="method"><span class="n">2</span><span><b>找好朋友</b>：24 = 3×8 = 4×6 = 2×12 = 12+12 = 25−1 = 48÷2。</span></div>
+    <div class="method"><span class="n">3</span><span><b>先凑再合</b>：用两张牌凑出其中一个数，另两张凑出另一个数，最后合起来。</span></div>
+    <div class="method"><span class="n">4</span><span><b>卡住了就变形</b>：数字太大先用减或除变小；差一点点就用加或减补上。</span></div>
+    <div class="coach-grid">
+      <div class="coach-card"><h4>🍀 乘法好朋友（最常用）</h4><p>看到 3 就想 8，看到 4 就想 6，看到 2 就想 12，看到 12 就想 2。</p><span class="big">3×8　4×6　2×12</span></div>
+      <div class="coach-card"><h4>➕ 加减凑 24</h4><p>先造一个接近 24 的大数，再把多出来的减掉，或者把少的补上。</p><span class="big">18+6　30−6　25−1</span></div>
+      <div class="coach-card"><h4>➗ 除法也能帮大忙</h4><p>大数不好用？先除小一点。注意只做能整除的除法，算出来还是整数。</p><span class="big">48÷2　72÷3　96÷4</span></div>
+      <div class="coach-card"><h4>🔥 难题怎么破</h4><p>解法很少的题，别乱碰。先固定一张牌，问自己「剩下三张能不能凑出它的好朋友？」一步一步倒推。</p><span class="big">倒推 + 试一步 + 检查</span></div>
+    </div>
+    <div class="insight">💡 小秘诀：每做完一道题，都回来看看「标准解法三步」。看多了，你脑子里就会自动出现这些套路，速度和思路会一起变快！</div>
+    <div class="modal-btns"><button class="btn blue" onclick="closeMask('coachMask')">我学会啦！</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="bank-data" type="application/json">{"L1":[{"n":[1,1,4,6],"steps":[[1,"×",1,1],[1,"×",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 1 = 1，把这两张牌合成一张。","cnt":45,"hard":false,"classic":true,"key":"1-1-4-6"},{"n":[1,2,4,6],"steps":[[2,"-",1,1],[1,"×",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 - 1 = 1，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"1-2-4-6"},{"n":[2,2,4,6],"steps":[[2,"+",4,6],[6,"-",2,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 4 = 6，把这两张牌合成一张。","cnt":34,"hard":false,"classic":true,"key":"2-2-4-6"},{"n":[2,3,4,6],"steps":[[3,"-",2,1],[1,"×",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 - 2 = 1，把这两张牌合成一张。","cnt":19,"hard":false,"classic":true,"key":"2-3-4-6"},{"n":[3,3,4,6],"steps":[[3,"+",4,7],[7,"-",3,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 4 = 7，把这两张牌合成一张。","cnt":27,"hard":false,"classic":true,"key":"3-3-4-6"},{"n":[2,4,4,6],"steps":[[2,"×",4,8],[8,"-",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 4 = 8，把这两张牌合成一张。","cnt":8,"hard":false,"classic":true,"key":"2-4-4-6"},{"n":[3,4,4,6],"steps":[[3,"×",4,12],[6,"-",4,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 4 = 12，把这两张牌合成一张。","cnt":13,"hard":false,"classic":true,"key":"3-4-4-6"},{"n":[2,4,5,6],"steps":[[6,"-",2,4],[4,"×",5,20],[4,"+",20,24]],"tags":["拆成两半：4 + 20 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 6 - 2 = 4，把这两张牌合成一张。","cnt":7,"hard":false,"classic":false,"key":"2-4-5-6"},{"n":[4,4,4,6],"steps":[[4,"+",4,8],[8,"-",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 4 = 8，把这两张牌合成一张。","cnt":21,"hard":false,"classic":true,"key":"4-4-4-6"},{"n":[2,4,6,6],"steps":[[4,"-",2,2],[6,"-",2,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 - 2 = 2，把这两张牌合成一张。","cnt":11,"hard":false,"classic":true,"key":"2-4-6-6"},{"n":[4,4,5,6],"steps":[[5,"-",4,1],[1,"×",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 5 - 4 = 1，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"4-4-5-6"},{"n":[3,4,6,6],"steps":[[6,"-",4,2],[2,"+",6,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 6 - 4 = 2，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"3-4-6-6"},{"n":[4,5,5,6],"steps":[[4,"+",5,9],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 5 = 9，把这两张牌合成一张。","cnt":23,"hard":false,"classic":true,"key":"4-5-5-6"},{"n":[4,5,6,6],"steps":[[4,"×",6,24],[6,"-",5,1],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 × 6 = 24，把这两张牌合成一张。","cnt":7,"hard":false,"classic":false,"key":"4-5-6-6"},{"n":[4,6,6,6],"steps":[[4,"+",6,10],[10,"-",6,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 6 = 10，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"4-6-6-6"},{"n":[2,4,6,7],"steps":[[2,"+",6,8],[7,"-",4,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 6 = 8，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"2-4-6-7"},{"n":[4,5,6,7],"steps":[[6,"-",4,2],[5,"+",7,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 6 - 4 = 2，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"4-5-6-7"},{"n":[1,1,3,8],"steps":[[1,"×",1,1],[1,"×",3,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 1 = 1，把这两张牌合成一张。","cnt":45,"hard":false,"classic":true,"key":"1-1-3-8"},{"n":[4,6,6,7],"steps":[[4,"×",6,24],[7,"-",6,1],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 × 6 = 24，把这两张牌合成一张。","cnt":8,"hard":false,"classic":false,"key":"4-6-6-7"},{"n":[4,6,7,7],"steps":[[4,"+",7,11],[11,"-",7,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 7 = 11，把这两张牌合成一张。","cnt":29,"hard":false,"classic":true,"key":"4-6-7-7"},{"n":[1,2,3,8],"steps":[[2,"-",1,1],[1,"×",3,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 - 1 = 1，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"1-2-3-8"},{"n":[2,2,3,8],"steps":[[2,"+",3,5],[5,"-",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 3 = 5，把这两张牌合成一张。","cnt":28,"hard":false,"classic":true,"key":"2-2-3-8"},{"n":[2,3,3,8],"steps":[[2,"×",3,6],[6,"-",3,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 3 = 6，把这两张牌合成一张。","cnt":11,"hard":false,"classic":true,"key":"2-3-3-8"},{"n":[1,3,4,8],"steps":[[3,"-",1,2],[8,"-",2,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 - 1 = 2，把这两张牌合成一张。","cnt":5,"hard":false,"classic":true,"key":"1-3-4-8"},{"n":[3,3,3,8],"steps":[[3,"+",3,6],[6,"-",3,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 3 = 6，把这两张牌合成一张。","cnt":21,"hard":false,"classic":true,"key":"3-3-3-8"},{"n":[1,3,5,8],"steps":[[3,"-",1,2],[5,"-",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 - 1 = 2，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"1-3-5-8"},{"n":[2,3,4,8],"steps":[[2,"×",3,6],[8,"-",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 3 = 6，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"2-3-4-8"},{"n":[1,3,6,8],"steps":[[1,"+",3,4],[8,"-",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 3 = 4，把这两张牌合成一张。","cnt":15,"hard":false,"classic":true,"key":"1-3-6-8"},{"n":[3,3,4,8],"steps":[[3,"+",3,6],[8,"-",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 3 = 6，把这两张牌合成一张。","cnt":8,"hard":false,"classic":true,"key":"3-3-4-8"},{"n":[3,4,4,8],"steps":[[3,"+",4,7],[7,"-",4,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 4 = 7，把这两张牌合成一张。","cnt":32,"hard":false,"classic":true,"key":"3-4-4-8"},{"n":[1,4,6,8],"steps":[[1,"×",4,4],[8,"-",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 4 = 4，把这两张牌合成一张。","cnt":11,"hard":false,"classic":true,"key":"1-4-6-8"},{"n":[2,3,6,8],"steps":[[8,"-",2,6],[3,"×",6,18],[6,"+",18,24]],"tags":["拆成两半：6 + 18 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 8 - 2 = 6，把这两张牌合成一张。","cnt":4,"hard":false,"classic":false,"key":"2-3-6-8"},{"n":[2,4,6,8],"steps":[[4,"-",2,2],[6,"÷",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 4 - 2 = 2，把这两张牌合成一张。","cnt":23,"hard":false,"classic":true,"key":"2-4-6-8"},{"n":[3,4,5,8],"steps":[[5,"-",3,2],[8,"-",2,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 5 - 3 = 2，把这两张牌合成一张。","cnt":15,"hard":false,"classic":true,"key":"3-4-5-8"},{"n":[2,3,7,8],"steps":[[8,"-",2,6],[7,"-",3,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 8 - 2 = 6，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"2-3-7-8"},{"n":[1,3,8,8],"steps":[[1,"+",8,9],[9,"÷",3,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 1 + 8 = 9，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"1-3-8-8"},{"n":[3,5,5,8],"steps":[[3,"+",5,8],[8,"-",5,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 5 = 8，把这两张牌合成一张。","cnt":22,"hard":false,"classic":true,"key":"3-5-5-8"},{"n":[3,4,6,8],"steps":[[3,"×",4,12],[8,"-",6,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 4 = 12，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"3-4-6-8"},{"n":[2,3,8,8],"steps":[[2,"+",3,5],[8,"-",5,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 3 = 5，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"2-3-8-8"},{"n":[3,5,6,8],"steps":[[3,"×",8,24],[6,"-",5,1],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 8 = 24，把这两张牌合成一张。","cnt":10,"hard":false,"classic":false,"key":"3-5-6-8"},{"n":[4,4,6,8],"steps":[[6,"-",4,2],[8,"-",2,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 6 - 4 = 2，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"4-4-6-8"},{"n":[3,6,6,8],"steps":[[3,"+",6,9],[9,"-",6,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 6 = 9，把这两张牌合成一张。","cnt":25,"hard":false,"classic":true,"key":"3-6-6-8"},{"n":[3,5,7,8],"steps":[[3,"×",7,21],[8,"-",5,3],[3,"+",21,24]],"tags":["拆成两半：3 + 21 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 3 × 7 = 21，把这两张牌合成一张。","cnt":6,"hard":false,"classic":false,"key":"3-5-7-8"},{"n":[3,6,7,8],"steps":[[7,"-",3,4],[8,"-",4,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 7 - 3 = 4，把这两张牌合成一张。","cnt":24,"hard":false,"classic":true,"key":"3-6-7-8"},{"n":[4,6,6,8],"steps":[[6,"-",4,2],[6,"÷",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 6 - 4 = 2，把这两张牌合成一张。","cnt":21,"hard":false,"classic":true,"key":"4-6-6-8"},{"n":[3,5,8,8],"steps":[[3,"+",5,8],[8,"+",8,16],[8,"+",16,24]],"tags":["拆成两半：8 + 16 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 3 + 5 = 8，把这两张牌合成一张。","cnt":9,"hard":false,"classic":false,"key":"3-5-8-8"},{"n":[3,7,7,8],"steps":[[3,"+",7,10],[10,"-",7,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 7 = 10，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"3-7-7-8"},{"n":[4,6,7,8],"steps":[[4,"+",6,10],[10,"-",7,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 6 = 10，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"4-6-7-8"},{"n":[3,6,8,8],"steps":[[8,"÷",8,1],[1,"+",3,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 8 ÷ 8 = 1，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"3-6-8-8"},{"n":[4,6,8,8],"steps":[[4,"+",8,12],[8,"-",6,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 8 = 12，把这两张牌合成一张。","cnt":28,"hard":false,"classic":true,"key":"4-6-8-8"},{"n":[3,7,8,8],"steps":[[3,"×",8,24],[8,"-",7,1],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 8 = 24，把这两张牌合成一张。","cnt":8,"hard":false,"classic":false,"key":"3-7-8-8"},{"n":[3,8,8,8],"steps":[[3,"+",8,11],[11,"-",8,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 8 = 11，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"3-8-8-8"},{"n":[1,3,8,9],"steps":[[1,"×",3,3],[9,"÷",3,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 1 × 3 = 3，把这两张牌合成一张。","cnt":18,"hard":false,"classic":true,"key":"1-3-8-9"},{"n":[2,4,6,9],"steps":[[2,"×",4,8],[9,"-",6,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 4 = 8，把这两张牌合成一张。","cnt":8,"hard":false,"classic":true,"key":"2-4-6-9"},{"n":[2,3,8,9],"steps":[[2,"×",3,6],[9,"-",6,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 3 = 6，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"2-3-8-9"},{"n":[3,4,6,9],"steps":[[6,"-",3,3],[9,"-",3,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 6 - 3 = 3，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"3-4-6-9"},{"n":[3,3,8,9],"steps":[[3,"+",3,6],[9,"-",6,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 3 = 6，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"3-3-8-9"},{"n":[3,4,8,9],"steps":[[3,"×",4,12],[12,"-",9,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 4 = 12，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"3-4-8-9"},{"n":[4,5,6,9],"steps":[[4,"+",5,9],[6,"+",9,15],[9,"+",15,24]],"tags":["拆成两半：9 + 15 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 4 + 5 = 9，把这两张牌合成一张。","cnt":14,"hard":false,"classic":false,"key":"4-5-6-9"},{"n":[4,6,6,9],"steps":[[6,"-",4,2],[2,"×",9,18],[6,"+",18,24]],"tags":["拆成两半：6 + 18 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 6 - 4 = 2，把这两张牌合成一张。","cnt":4,"hard":false,"classic":false,"key":"4-6-6-9"},{"n":[3,6,8,9],"steps":[[8,"-",3,5],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 8 - 3 = 5，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"3-6-8-9"},{"n":[4,6,8,9],"steps":[[4,"×",6,24],[9,"-",8,1],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 × 6 = 24，把这两张牌合成一张。","cnt":8,"hard":false,"classic":false,"key":"4-6-8-9"},{"n":[4,6,9,9],"steps":[[4,"+",9,13],[13,"-",9,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 9 = 13，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"4-6-9-9"},{"n":[3,8,8,9],"steps":[[3,"×",8,24],[9,"-",8,1],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 8 = 24，把这两张牌合成一张。","cnt":7,"hard":false,"classic":false,"key":"3-8-8-9"},{"n":[3,8,9,9],"steps":[[3,"+",9,12],[12,"-",9,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 9 = 12，把这两张牌合成一张。","cnt":22,"hard":false,"classic":true,"key":"3-8-9-9"}],"L2":[{"n":[2,2,2,3],"steps":[[2,"+",2,4],[2,"×",3,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 2 = 4，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"2-2-2-3"},{"n":[1,2,4,4],"steps":[[1,"+",2,3],[4,"+",4,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 2 = 3，把这两张牌合成一张。","cnt":12,"hard":false,"classic":true,"key":"1-2-4-4"},{"n":[2,3,4,4],"steps":[[4,"-",2,2],[2,"×",3,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 - 2 = 2，把这两张牌合成一张。","cnt":11,"hard":false,"classic":true,"key":"2-3-4-4"},{"n":[1,1,5,5],"steps":[[1,"+",5,6],[5,"-",1,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 5 = 6，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"1-1-5-5"},{"n":[2,2,4,5],"steps":[[2,"×",4,8],[5,"-",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 4 = 8，把这两张牌合成一张。","cnt":8,"hard":false,"classic":true,"key":"2-2-4-5"},{"n":[2,3,5,5],"steps":[[5,"-",2,3],[3,"+",5,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 5 - 2 = 3，把这两张牌合成一张。","cnt":5,"hard":false,"classic":true,"key":"2-3-5-5"},{"n":[3,4,5,5],"steps":[[3,"×",5,15],[4,"+",5,9],[9,"+",15,24]],"tags":["拆成两半：9 + 15 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 3 × 5 = 15，把这两张牌合成一张。","cnt":6,"hard":false,"classic":false,"key":"3-4-5-5"},{"n":[1,2,2,6],"steps":[[1,"+",2,3],[2,"+",6,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 2 = 3，把这两张牌合成一张。","cnt":25,"hard":false,"classic":true,"key":"1-2-2-6"},{"n":[2,2,3,6],"steps":[[2,"×",3,6],[6,"-",2,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 3 = 6，把这两张牌合成一张。","cnt":5,"hard":false,"classic":true,"key":"2-2-3-6"},{"n":[2,3,3,6],"steps":[[3,"-",2,1],[1,"+",3,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 - 2 = 1，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"2-3-3-6"},{"n":[2,2,6,6],"steps":[[2,"+",6,8],[6,"÷",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 2 + 6 = 8，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"2-2-6-6"},{"n":[2,3,6,6],"steps":[[2,"+",6,8],[6,"-",3,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 6 = 8，把这两张牌合成一张。","cnt":11,"hard":false,"classic":true,"key":"2-3-6-6"},{"n":[2,6,6,6],"steps":[[2,"×",6,12],[6,"+",6,12],[12,"+",12,24]],"tags":["拆成两半：12 + 12 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 2 × 6 = 12，把这两张牌合成一张。","cnt":5,"hard":false,"classic":false,"key":"2-6-6-6"},{"n":[1,1,4,7],"steps":[[1,"×",1,1],[7,"-",1,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 1 = 1，把这两张牌合成一张。","cnt":11,"hard":false,"classic":true,"key":"1-1-4-7"},{"n":[1,3,3,7],"steps":[[3,"×",7,21],[3,"+",21,24],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 7 = 21，把这两张牌合成一张。","cnt":8,"hard":false,"classic":false,"key":"1-3-3-7"},{"n":[6,6,6,6],"steps":[[6,"+",6,12],[6,"+",6,12],[12,"+",12,24]],"tags":["拆成两半：12 + 12 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 6 + 6 = 12，把这两张牌合成一张。","cnt":4,"hard":false,"classic":false,"key":"6-6-6-6"},{"n":[1,2,5,7],"steps":[[1,"×",2,2],[5,"+",7,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 2 = 2，把这两张牌合成一张。","cnt":12,"hard":false,"classic":true,"key":"1-2-5-7"},{"n":[1,4,4,7],"steps":[[4,"×",7,28],[28,"-",4,24],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 × 7 = 28，把这两张牌合成一张。","cnt":11,"hard":false,"classic":false,"key":"1-4-4-7"},{"n":[2,3,5,7],"steps":[[5,"-",2,3],[3,"×",7,21],[3,"+",21,24]],"tags":["拆成两半：3 + 21 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 5 - 2 = 3，把这两张牌合成一张。","cnt":6,"hard":false,"classic":false,"key":"2-3-5-7"},{"n":[3,4,4,7],"steps":[[4,"-",3,1],[7,"-",1,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 - 3 = 1，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"3-4-4-7"},{"n":[3,4,7,7],"steps":[[3,"×",7,21],[7,"-",4,3],[3,"+",21,24]],"tags":["拆成两半：3 + 21 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 3 × 7 = 21，把这两张牌合成一张。","cnt":6,"hard":false,"classic":false,"key":"3-4-7-7"},{"n":[4,5,7,7],"steps":[[7,"÷",7,1],[1,"+",5,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 7 ÷ 7 = 1，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"4-5-7-7"},{"n":[5,5,7,7],"steps":[[5,"+",7,12],[7,"-",5,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 5 + 7 = 12，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"5-5-7-7"},{"n":[2,2,2,8],"steps":[[2,"+",2,4],[8,"-",2,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 2 = 4，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"2-2-2-8"},{"n":[1,2,5,8],"steps":[[1,"×",2,2],[5,"-",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 2 = 2，把这两张牌合成一张。","cnt":17,"hard":false,"classic":true,"key":"1-2-5-8"},{"n":[1,2,7,8],"steps":[[7,"-",1,6],[6,"÷",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 7 - 1 = 6，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"1-2-7-8"},{"n":[2,2,7,8],"steps":[[2,"+",2,4],[7,"-",4,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 2 = 4，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"2-2-7-8"},{"n":[4,4,4,8],"steps":[[4,"÷",4,1],[4,"-",1,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 4 ÷ 4 = 1，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"4-4-4-8"},{"n":[4,4,5,8],"steps":[[4,"+",4,8],[8,"-",5,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 + 4 = 8，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"4-4-5-8"},{"n":[2,6,6,8],"steps":[[2,"×",6,12],[8,"-",6,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 6 = 12，把这两张牌合成一张。","cnt":8,"hard":false,"classic":true,"key":"2-6-6-8"},{"n":[2,7,7,8],"steps":[[7,"÷",7,1],[1,"+",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 7 ÷ 7 = 1，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"2-7-7-8"},{"n":[1,7,8,8],"steps":[[1,"+",7,8],[8,"+",8,16],[8,"+",16,24]],"tags":["拆成两半：8 + 16 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 1 + 7 = 8，把这两张牌合成一张。","cnt":8,"hard":false,"classic":false,"key":"1-7-8-8"},{"n":[2,7,8,8],"steps":[[7,"-",2,5],[8,"-",5,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 7 - 2 = 5，把这两张牌合成一张。","cnt":5,"hard":false,"classic":true,"key":"2-7-8-8"},{"n":[5,6,7,8],"steps":[[5,"+",7,12],[8,"-",6,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 5 + 7 = 12，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"5-6-7-8"},{"n":[2,2,3,9],"steps":[[2,"+",2,4],[9,"-",3,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 2 = 4，把这两张牌合成一张。","cnt":5,"hard":false,"classic":true,"key":"2-2-3-9"},{"n":[2,2,4,9],"steps":[[2,"+",4,6],[2,"×",9,18],[6,"+",18,24]],"tags":["拆成两半：6 + 18 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 2 + 4 = 6，把这两张牌合成一张。","cnt":4,"hard":false,"classic":false,"key":"2-2-4-9"},{"n":[1,2,6,9],"steps":[[2,"×",9,18],[6,"+",18,24],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 9 = 18，把这两张牌合成一张。","cnt":13,"hard":false,"classic":false,"key":"1-2-6-9"},{"n":[1,4,4,9],"steps":[[4,"-",1,3],[9,"-",3,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 4 - 1 = 3，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"1-4-4-9"},{"n":[4,8,8,8],"steps":[[8,"÷",8,1],[4,"-",1,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 8 ÷ 8 = 1，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"4-8-8-8"},{"n":[2,3,5,9],"steps":[[2,"×",3,6],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 3 = 6，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"2-3-5-9"},{"n":[3,3,5,9],"steps":[[3,"+",3,6],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 3 = 6，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"3-3-5-9"},{"n":[1,5,6,9],"steps":[[1,"×",5,5],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 5 = 5，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"1-5-6-9"},{"n":[2,3,7,9],"steps":[[3,"×",7,21],[21,"-",9,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 × 7 = 21，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"2-3-7-9"},{"n":[2,4,7,9],"steps":[[7,"-",4,3],[3,"+",9,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 7 - 4 = 3，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"2-4-7-9"},{"n":[3,5,6,9],"steps":[[3,"+",5,8],[9,"-",6,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 3 + 5 = 8，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"3-5-6-9"},{"n":[2,5,8,9],"steps":[[8,"-",2,6],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 8 - 2 = 6，把这两张牌合成一张。","cnt":21,"hard":false,"classic":true,"key":"2-5-8-9"},{"n":[3,6,6,9],"steps":[[6,"÷",6,1],[9,"-",1,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 6 ÷ 6 = 1，把这两张牌合成一张。","cnt":15,"hard":false,"classic":true,"key":"3-6-6-9"},{"n":[1,5,9,9],"steps":[[1,"+",5,6],[6,"+",9,15],[9,"+",15,24]],"tags":["拆成两半：9 + 15 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 1 + 5 = 6，把这两张牌合成一张。","cnt":9,"hard":false,"classic":false,"key":"1-5-9-9"},{"n":[1,6,9,9],"steps":[[9,"-",1,8],[9,"-",6,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 9 - 1 = 8，把这两张牌合成一张。","cnt":17,"hard":false,"classic":true,"key":"1-6-9-9"},{"n":[1,2,2,10],"steps":[[1,"+",2,3],[10,"-",2,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 2 = 3，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"1-2-2-10"},{"n":[3,4,9,9],"steps":[[9,"÷",3,3],[9,"-",3,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 9 ÷ 3 = 3，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"3-4-9-9"},{"n":[1,7,9,9],"steps":[[7,"-",1,6],[6,"+",9,15],[9,"+",15,24]],"tags":["拆成两半：9 + 15 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 7 - 1 = 6，把这两张牌合成一张。","cnt":9,"hard":false,"classic":false,"key":"1-7-9-9"},{"n":[2,8,9,9],"steps":[[9,"÷",9,1],[1,"+",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 9 ÷ 9 = 1，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"2-8-9-9"},{"n":[6,6,7,9],"steps":[[6,"+",6,12],[9,"-",7,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 6 + 6 = 12，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"6-6-7-9"},{"n":[1,3,4,10],"steps":[[1,"+",3,4],[10,"-",4,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 3 = 4，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"1-3-4-10"},{"n":[1,4,4,10],"steps":[[1,"×",4,4],[10,"-",4,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 4 = 4，把这两张牌合成一张。","cnt":8,"hard":false,"classic":true,"key":"1-4-4-10"},{"n":[3,3,5,10],"steps":[[5,"-",3,2],[10,"-",2,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 5 - 3 = 2，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"3-3-5-10"},{"n":[2,2,8,10],"steps":[[2,"×",10,20],[20,"-",8,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 10 = 20，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"2-2-8-10"},{"n":[2,4,7,10],"steps":[[2,"×",4,8],[10,"-",7,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 4 = 8，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"2-4-7-10"},{"n":[2,4,8,10],"steps":[[2,"×",8,16],[16,"-",10,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 × 8 = 16，把这两张牌合成一张。","cnt":29,"hard":false,"classic":true,"key":"2-4-8-10"},{"n":[1,6,7,10],"steps":[[7,"-",1,6],[10,"-",6,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 7 - 1 = 6，把这两张牌合成一张。","cnt":17,"hard":false,"classic":true,"key":"1-6-7-10"},{"n":[1,5,8,10],"steps":[[10,"÷",5,2],[1,"+",2,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 10 ÷ 5 = 2，把这两张牌合成一张。","cnt":16,"hard":false,"classic":true,"key":"1-5-8-10"},{"n":[1,7,7,10],"steps":[[1,"+",7,8],[10,"-",7,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 7 = 8，把这两张牌合成一张。","cnt":17,"hard":false,"classic":true,"key":"1-7-7-10"},{"n":[1,7,8,10],"steps":[[1,"×",7,7],[10,"-",7,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 × 7 = 7，把这两张牌合成一张。","cnt":24,"hard":false,"classic":true,"key":"1-7-8-10"},{"n":[2,8,8,10],"steps":[[10,"÷",2,5],[8,"-",5,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 10 ÷ 2 = 5，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"2-8-8-10"},{"n":[3,7,9,10],"steps":[[9,"-",7,2],[10,"-",2,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 9 - 7 = 2，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"3-7-9-10"},{"n":[3,7,10,10],"steps":[[10,"÷",10,1],[1,"+",7,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 10 ÷ 10 = 1，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"3-7-10-10"},{"n":[2,8,10,10],"steps":[[2,"+",10,12],[10,"-",8,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 10 = 12，把这两张牌合成一张。","cnt":5,"hard":false,"classic":true,"key":"2-8-10-10"},{"n":[6,7,8,10],"steps":[[6,"+",7,13],[13,"-",10,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 6 + 7 = 13，把这两张牌合成一张。","cnt":7,"hard":false,"classic":true,"key":"6-7-8-10"},{"n":[4,8,10,10],"steps":[[10,"÷",10,1],[4,"-",1,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。","h2":"第一步：先算 10 ÷ 10 = 1，把这两张牌合成一张。","cnt":11,"hard":false,"classic":true,"key":"4-8-10-10"}],"L3":[{"n":[1,2,3,3],"steps":[[1,"+",3,4],[2,"×",3,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 3 = 4，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"1-2-3-3"},{"n":[1,2,2,5],"steps":[[1,"+",5,6],[2,"+",2,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 5 = 6，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"1-2-2-5"},{"n":[1,3,5,6],"steps":[[1,"+",5,6],[3,"×",6,18],[6,"+",18,24]],"tags":["拆成两半：6 + 18 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 1 + 5 = 6，把这两张牌合成一张。","cnt":3,"hard":true,"classic":false,"key":"1-3-5-6"},{"n":[1,3,5,7],"steps":[[3,"-",1,2],[5,"+",7,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这题解法不多，别乱碰，按顺序倒着推更有效。","h2":"第一步：先算 3 - 1 = 2，把这两张牌合成一张。","cnt":2,"hard":true,"classic":true,"key":"1-3-5-7"},{"n":[4,4,5,7],"steps":[[5,"-",4,1],[7,"-",1,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 5 - 4 = 1，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"4-4-5-7"},{"n":[1,3,7,8],"steps":[[1,"+",3,4],[7,"-",4,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 1 + 3 = 4，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"1-3-7-8"},{"n":[4,7,7,8],"steps":[[7,"+",7,14],[14,"-",8,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 7 + 7 = 14，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"4-7-7-8"},{"n":[1,5,5,9],"steps":[[1,"+",5,6],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这题解法不多，别乱碰，按顺序倒着推更有效。","h2":"第一步：先算 1 + 5 = 6，把这两张牌合成一张。","cnt":1,"hard":true,"classic":true,"key":"1-5-5-9"},{"n":[2,6,6,9],"steps":[[2,"+",6,8],[9,"-",6,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 2 + 6 = 8，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"2-6-6-9"},{"n":[2,2,3,10],"steps":[[3,"+",10,13],[2,"×",13,26],[26,"-",2,24]],"tags":["多退少补：26 - 2 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推"],"h1":"试试『多退少补』：先凑出一个比 24 大一点点的数，再把多出来的减掉。 这题解法不多，别乱碰，按顺序倒着推更有效。","h2":"第一步：先算 3 + 10 = 13，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"2-2-3-10"},{"n":[5,7,7,9],"steps":[[5,"+",7,12],[9,"-",7,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这题解法不多，别乱碰，按顺序倒着推更有效。","h2":"第一步：先算 5 + 7 = 12，把这两张牌合成一张。","cnt":1,"hard":true,"classic":true,"key":"5-7-7-9"},{"n":[3,4,4,10],"steps":[[10,"-",3,7],[4,"×",7,28],[28,"-",4,24]],"tags":["多退少补：28 - 4 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推"],"h1":"试试『多退少补』：先凑出一个比 24 大一点点的数，再把多出来的减掉。 这题解法不多，别乱碰，按顺序倒着推更有效。","h2":"第一步：先算 10 - 3 = 7，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"3-4-4-10"},{"n":[1,4,9,10],"steps":[[1,"+",4,5],[5,"+",9,14],[10,"+",14,24]],"tags":["拆成两半：10 + 14 = 24"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 1 + 4 = 5，把这两张牌合成一张。","cnt":14,"hard":true,"classic":false,"key":"1-4-9-10"},{"n":[1,1,2,11],"steps":[[1,"×",1,1],[1,"+",11,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 × 1 = 1，把这两张牌合成一张。","cnt":12,"hard":false,"classic":true,"key":"1-1-2-11"},{"n":[1,5,10,10],"steps":[[5,"-",1,4],[4,"+",10,14],[10,"+",14,24]],"tags":["拆成两半：10 + 14 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 5 - 1 = 4，把这两张牌合成一张。","cnt":9,"hard":true,"classic":false,"key":"1-5-10-10"},{"n":[4,5,9,10],"steps":[[10,"-",4,6],[9,"-",5,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。","h2":"第一步：先算 10 - 4 = 6，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"4-5-9-10"},{"n":[1,3,6,11],"steps":[[1,"+",11,12],[6,"÷",3,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 + 11 = 12，把这两张牌合成一张。","cnt":4,"hard":false,"classic":true,"key":"1-3-6-11"},{"n":[1,2,7,11],"steps":[[11,"-",1,10],[2,"×",7,14],[10,"+",14,24]],"tags":["拆成两半：10 + 14 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 11 - 1 = 10，把这两张牌合成一张。","cnt":3,"hard":true,"classic":false,"key":"1-2-7-11"},{"n":[4,7,10,10],"steps":[[10,"÷",10,1],[7,"-",1,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小","解法很少 · 要一步一步倒着推"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 这题解法不多，别乱碰，按顺序倒着推更有效。","h2":"第一步：先算 10 ÷ 10 = 1，把这两张牌合成一张。","cnt":1,"hard":true,"classic":true,"key":"4-7-10-10"},{"n":[2,3,7,11],"steps":[[2,"×",3,6],[11,"-",7,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 × 3 = 6，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"2-3-7-11"},{"n":[2,5,6,11],"steps":[[2,"+",5,7],[11,"-",7,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 + 5 = 7，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"2-5-6-11"},{"n":[1,2,10,11],"steps":[[1,"+",2,3],[3,"+",10,13],[11,"+",13,24]],"tags":["拆成两半：11 + 13 = 24","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 + 2 = 3，把这两张牌合成一张。","cnt":14,"hard":true,"classic":false,"key":"1-2-10-11"},{"n":[5,9,10,10],"steps":[[9,"-",5,4],[4,"+",10,14],[10,"+",14,24]],"tags":["拆成两半：10 + 14 = 24","先用减法把数变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。","h2":"第一步：先算 9 - 5 = 4，把这两张牌合成一张。","cnt":9,"hard":true,"classic":false,"key":"5-9-10-10"},{"n":[1,5,9,11],"steps":[[5,"-",1,4],[4,"+",9,13],[11,"+",13,24]],"tags":["拆成两半：11 + 13 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 5 - 1 = 4，把这两张牌合成一张。","cnt":15,"hard":true,"classic":false,"key":"1-5-9-11"},{"n":[3,4,8,11],"steps":[[8,"-",3,5],[11,"-",5,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 8 - 3 = 5，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"3-4-8-11"},{"n":[2,7,8,11],"steps":[[2,"×",7,14],[14,"-",11,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 × 7 = 14，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"2-7-8-11"},{"n":[2,2,3,12],"steps":[[2,"+",2,4],[12,"-",4,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 + 2 = 4，把这两张牌合成一张。","cnt":14,"hard":false,"classic":true,"key":"2-2-3-12"},{"n":[6,6,6,11],"steps":[[11,"-",6,5],[5,"×",6,30],[30,"-",6,24]],"tags":["多退少补：30 - 6 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"试试『多退少补』：先凑出一个比 24 大一点点的数，再把多出来的减掉。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 11 - 6 = 5，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"6-6-6-11"},{"n":[2,8,10,11],"steps":[[10,"-",2,8],[11,"-",8,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 10 - 2 = 8，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"2-8-10-11"},{"n":[6,6,8,11],"steps":[[11,"-",8,3],[3,"×",6,18],[6,"+",18,24]],"tags":["拆成两半：6 + 18 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 11 - 8 = 3，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"6-6-8-11"},{"n":[1,3,6,12],"steps":[[1,"+",3,4],[6,"-",4,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 + 3 = 4，把这两张牌合成一张。","cnt":35,"hard":false,"classic":true,"key":"1-3-6-12"},{"n":[3,9,9,11],"steps":[[3,"+",9,12],[11,"-",9,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 + 9 = 12，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"3-9-9-11"},{"n":[1,2,7,12],"steps":[[7,"-",1,6],[2,"×",6,12],[12,"+",12,24]],"tags":["拆成两半：12 + 12 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 7 - 1 = 6，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"1-2-7-12"},{"n":[3,9,10,11],"steps":[[9,"+",10,19],[19,"-",11,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 9 + 10 = 19，把这两张牌合成一张。","cnt":6,"hard":false,"classic":true,"key":"3-9-10-11"},{"n":[2,3,7,12],"steps":[[2,"+",3,5],[7,"-",5,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 + 3 = 5，把这两张牌合成一张。","cnt":21,"hard":false,"classic":true,"key":"2-3-7-12"},{"n":[5,9,9,11],"steps":[[9,"-",5,4],[4,"+",9,13],[11,"+",13,24]],"tags":["拆成两半：11 + 13 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 9 - 5 = 4，把这两张牌合成一张。","cnt":9,"hard":true,"classic":false,"key":"5-9-9-11"},{"n":[3,4,6,12],"steps":[[3,"×",6,18],[18,"-",12,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 × 6 = 18，把这两张牌合成一张。","cnt":15,"hard":false,"classic":true,"key":"3-4-6-12"},{"n":[3,3,7,12],"steps":[[3,"×",3,9],[9,"-",7,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 × 3 = 9，把这两张牌合成一张。","cnt":5,"hard":true,"classic":true,"key":"3-3-7-12"},{"n":[1,1,2,13],"steps":[[1,"×",1,1],[13,"-",1,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 × 1 = 1，把这两张牌合成一张。","cnt":12,"hard":false,"classic":true,"key":"1-1-2-13"},{"n":[2,3,10,12],"steps":[[2,"×",10,20],[20,"-",12,8],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 × 10 = 20，把这两张牌合成一张。","cnt":9,"hard":false,"classic":true,"key":"2-3-10-12"},{"n":[7,9,10,11],"steps":[[11,"-",9,2],[2,"×",7,14],[10,"+",14,24]],"tags":["拆成两半：10 + 14 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 11 - 9 = 2，把这两张牌合成一张。","cnt":2,"hard":true,"classic":false,"key":"7-9-10-11"},{"n":[5,5,5,12],"steps":[[5,"+",5,10],[10,"÷",5,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 5 + 5 = 10，把这两张牌合成一张。","cnt":2,"hard":true,"classic":true,"key":"5-5-5-12"},{"n":[2,2,12,12],"steps":[[2,"×",12,24],[24,"-",12,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 × 12 = 24，把这两张牌合成一张。","cnt":19,"hard":false,"classic":true,"key":"2-2-12-12"},{"n":[1,6,9,12],"steps":[[1,"+",6,7],[9,"-",7,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 + 6 = 7，把这两张牌合成一张。","cnt":6,"hard":true,"classic":true,"key":"1-6-9-12"},{"n":[4,5,8,12],"steps":[[4,"+",5,9],[12,"-",9,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 4 + 5 = 9，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"4-5-8-12"},{"n":[3,3,11,12],"steps":[[3,"×",3,9],[11,"-",9,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 × 3 = 9，把这两张牌合成一张。","cnt":7,"hard":true,"classic":true,"key":"3-3-11-12"},{"n":[3,3,12,12],"steps":[[3,"+",3,6],[12,"÷",6,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 + 3 = 6，把这两张牌合成一张。","cnt":21,"hard":false,"classic":true,"key":"3-3-12-12"},{"n":[3,5,11,12],"steps":[[12,"÷",3,4],[11,"-",5,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 12 ÷ 3 = 4，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"3-5-11-12"},{"n":[4,8,8,12],"steps":[[8,"-",4,4],[8,"÷",4,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 8 - 4 = 4，把这两张牌合成一张。","cnt":12,"hard":false,"classic":true,"key":"4-8-8-12"},{"n":[3,8,9,12],"steps":[[3,"+",8,11],[11,"-",9,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 + 8 = 11，把这两张牌合成一张。","cnt":4,"hard":true,"classic":true,"key":"3-8-9-12"},{"n":[4,7,10,12],"steps":[[12,"-",4,8],[10,"-",7,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 12 - 4 = 8，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"4-7-10-12"},{"n":[3,3,4,13],"steps":[[13,"-",4,9],[3,"×",9,27],[27,"-",3,24]],"tags":["多退少补：27 - 3 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"试试『多退少补』：先凑出一个比 24 大一点点的数，再把多出来的减掉。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 13 - 4 = 9，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"3-3-4-13"},{"n":[1,4,6,13],"steps":[[1,"+",6,7],[13,"-",7,6],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 + 6 = 7，把这两张牌合成一张。","cnt":19,"hard":false,"classic":true,"key":"1-4-6-13"},{"n":[5,7,10,12],"steps":[[5,"+",7,12],[12,"-",10,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 5 + 7 = 12，把这两张牌合成一张。","cnt":17,"hard":false,"classic":true,"key":"5-7-10-12"},{"n":[3,7,12,12],"steps":[[3,"+",7,10],[12,"-",10,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 + 7 = 10，把这两张牌合成一张。","cnt":5,"hard":true,"classic":true,"key":"3-7-12-12"},{"n":[1,5,6,13],"steps":[[5,"+",6,11],[11,"+",13,24],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 5 + 6 = 11，把这两张牌合成一张。","cnt":30,"hard":true,"classic":false,"key":"1-5-6-13"},{"n":[1,10,12,12],"steps":[[1,"×",10,10],[12,"-",10,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 1 × 10 = 10，把这两张牌合成一张。","cnt":8,"hard":true,"classic":true,"key":"1-10-12-12"},{"n":[2,11,11,12],"steps":[[2,"+",11,13],[13,"-",11,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 + 11 = 13，把这两张牌合成一张。","cnt":19,"hard":false,"classic":true,"key":"2-11-11-12"},{"n":[2,2,10,13],"steps":[[2,"÷",2,1],[1,"+",10,11],[11,"+",13,24]],"tags":["拆成两半：11 + 13 = 24","这题要用到 ÷（注意要能整除）","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 ÷ 2 = 1，把这两张牌合成一张。","cnt":3,"hard":true,"classic":false,"key":"2-2-10-13"},{"n":[8,8,9,12],"steps":[[8,"×",9,72],[8,"×",12,96],[96,"-",72,24]],"tags":["多退少补：96 - 72 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"试试『多退少补』：先凑出一个比 24 大一点点的数，再把多出来的减掉。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 8 × 9 = 72，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"8-8-9-12"},{"n":[2,5,8,13],"steps":[[2,"×",5,10],[13,"-",10,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 × 5 = 10，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"2-5-8-13"},{"n":[7,9,10,12],"steps":[[9,"-",7,2],[2,"+",10,12],[12,"+",12,24]],"tags":["拆成两半：12 + 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 9 - 7 = 2，把这两张牌合成一张。","cnt":15,"hard":true,"classic":false,"key":"7-9-10-12"},{"n":[2,7,7,13],"steps":[[7,"÷",7,1],[13,"-",1,12],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 7 ÷ 7 = 1，把这两张牌合成一张。","cnt":1,"hard":true,"classic":true,"key":"2-7-7-13"},{"n":[8,9,11,12],"steps":[[9,"-",8,1],[1,"+",11,12],[12,"+",12,24]],"tags":["拆成两半：12 + 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 9 - 8 = 1，把这两张牌合成一张。","cnt":15,"hard":true,"classic":false,"key":"8-9-11-12"},{"n":[1,6,10,13],"steps":[[10,"-",1,9],[13,"-",9,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 10 - 1 = 9，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"1-6-10-13"},{"n":[3,4,11,13],"steps":[[3,"×",4,12],[13,"-",11,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 × 4 = 12，把这两张牌合成一张。","cnt":15,"hard":false,"classic":true,"key":"3-4-11-13"},{"n":[3,5,10,13],"steps":[[3,"+",5,8],[13,"-",10,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 + 5 = 8，把这两张牌合成一张。","cnt":6,"hard":true,"classic":true,"key":"3-5-10-13"},{"n":[2,6,12,13],"steps":[[2,"×",13,26],[12,"÷",6,2],[26,"-",2,24]],"tags":["多退少补：26 - 2 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"试试『多退少补』：先凑出一个比 24 大一点点的数，再把多出来的减掉。 这道题会用到除法哦。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 × 13 = 26，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"2-6-12-13"},{"n":[3,9,9,13],"steps":[[9,"-",3,6],[13,"-",9,4],[4,"×",6,24]],"tags":["找乘法好朋友：4 × 6 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 9 - 3 = 6，把这两张牌合成一张。","cnt":1,"hard":true,"classic":true,"key":"3-9-9-13"},{"n":[4,7,11,13],"steps":[[4,"×",11,44],[7,"+",13,20],[44,"-",20,24]],"tags":["多退少补：44 - 20 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"试试『多退少补』：先凑出一个比 24 大一点点的数，再把多出来的减掉。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 4 × 11 = 44，把这两张牌合成一张。","cnt":3,"hard":true,"classic":false,"key":"4-7-11-13"},{"n":[11,11,12,12],"steps":[[11,"÷",11,1],[12,"+",12,24],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","这题要用到 ÷（注意要能整除）","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 11 ÷ 11 = 1，把这两张牌合成一张。","cnt":15,"hard":true,"classic":false,"key":"11-11-12-12"},{"n":[3,8,12,13],"steps":[[3,"+",8,11],[13,"-",11,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 + 8 = 11，把这两张牌合成一张。","cnt":10,"hard":false,"classic":true,"key":"3-8-12-13"},{"n":[2,9,12,13],"steps":[[2,"+",9,11],[13,"-",11,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 2 + 9 = 11，把这两张牌合成一张。","cnt":6,"hard":true,"classic":true,"key":"2-9-12-13"},{"n":[3,8,13,13],"steps":[[3,"+",13,16],[16,"-",13,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 3 + 13 = 16，把这两张牌合成一张。","cnt":20,"hard":false,"classic":true,"key":"3-8-13-13"},{"n":[4,8,12,13],"steps":[[4,"+",12,16],[16,"-",13,3],[3,"×",8,24]],"tags":["找乘法好朋友：3 × 8 = 24","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 4 + 12 = 16，把这两张牌合成一张。","cnt":6,"hard":true,"classic":true,"key":"4-8-12-13"},{"n":[6,9,11,13],"steps":[[13,"-",11,2],[2,"×",9,18],[6,"+",18,24]],"tags":["拆成两半：6 + 18 = 24","先用减法把数变小","解法很少 · 要一步一步倒着推","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。 这题解法不多，别乱碰，按顺序倒着推更有效。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 13 - 11 = 2，把这两张牌合成一张。","cnt":1,"hard":true,"classic":false,"key":"6-9-11-13"},{"n":[6,10,12,13],"steps":[[13,"-",10,3],[6,"÷",3,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 13 - 10 = 3，把这两张牌合成一张。","cnt":3,"hard":true,"classic":true,"key":"6-10-12-13"},{"n":[8,9,12,13],"steps":[[13,"-",9,4],[8,"÷",4,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","先用减法把数变小","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 13 - 9 = 4，把这两张牌合成一张。","cnt":18,"hard":false,"classic":true,"key":"8-9-12-13"},{"n":[10,10,11,13],"steps":[[10,"÷",10,1],[11,"+",13,24],[1,"×",24,24]],"tags":["找乘法好朋友：1 × 24 = 24","这题要用到 ÷（注意要能整除）","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 10 ÷ 10 = 1，把这两张牌合成一张。","cnt":25,"hard":true,"classic":false,"key":"10-10-11-13"},{"n":[12,13,13,13],"steps":[[13,"+",13,26],[26,"÷",13,2],[2,"×",12,24]],"tags":["找乘法好朋友：2 × 12 = 24","这题要用到 ÷（注意要能整除）","大数字：先想办法变小"],"h1":"倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。 这道题会用到除法哦。 数字比较大，先用减或除把它变小会更容易。","h2":"第一步：先算 13 + 13 = 26，把这两张牌合成一张。","cnt":4,"hard":true,"classic":true,"key":"12-13-13-13"}]}</script>
+<script>
+/* ================= 数据 & 配置 ================= */
+const BANK = JSON.parse(document.getElementById('bank-data').textContent);
+const LEVELS = {
+  L1:{name:'入门',emoji:'🌱',color:'#4EC5A8',desc:'小数字 · 有乘法好朋友<br>先把方法练熟',target:60},
+  L2:{name:'提高',emoji:'🌟',color:'#5B8FF9',desc:'要两步变形 · 加减乘混合<br>开始动脑筋',target:90},
+  L3:{name:'挑战',emoji:'🔥',color:'#FF6B4A',desc:'大数字 · 解法少 · 要倒着推<br>竞赛级难题',target:120}
+};
+const MODES = {
+  normal:{name:'闯关练习',emoji:'🎯',desc:'一题一题来，做完看思路复盘'},
+  speed:{name:'限时竞速',emoji:'⚡',desc:'3 分钟倒计时，比谁又快又准'},
+  drill:{name:'难题特训',emoji:'🔥',desc:'专攻不会的难题 + 错题，练到掌握'}
+};
+const PRAISE=['太棒了，思路很清楚！','漂亮！这一题解得又快又好 🎉','厉害啦，你找到关键的一步了！','真棒，猫头鹰老师给你鼓掌 👏','又拿下一题，越来越熟练了！'];
+const CHEER=['没关系，看看标准解法，下次就会了～','这题有点难，学会方法就赢啦 💪','差一点点！记住这个套路，下次一定行','别灰心，难题就是用来变强的 🌈'];
+
+/* ================= 状态 ================= */
+let S = loadStats();
+let ui = {level:'L1', mode:'normal'};
+let G = null;      // 当前对局
+let timerId = null;
+let muted = false;
+
+function loadStats(){
+  try{ const s=JSON.parse(localStorage.getItem('game24_v1')); if(s&&s.wrong) return Object.assign(blank(),s); }catch(e){}
+  return blank();
+}
+function blank(){return {bestCombo:0,totalSolved:0,times:[],mastered:[],wrong:{},bestSpeed:0,runs:0};}
+function saveStats(){ try{localStorage.setItem('game24_v1',JSON.stringify(S));}catch(e){} }
+function resetStats(){
+  if(!confirm('确定清空所有成绩、错题本和已掌握的难题吗？'))return;
+  S=blank();saveStats();renderHome();toast('成绩已清空，重新开始吧！');
+}
+
+/* ================= 首页渲染 ================= */
+function renderHome(){
+  const lv=document.getElementById('levelList');
+  lv.innerHTML=Object.entries(LEVELS).map(([k,v])=>{
+    const total=BANK[k].length;
+    const done=S.mastered.filter(x=>x.startsWith(k)).length;
+    return `<div class="level ${ui.level===k?'sel':''}" style="--c:${v.color}" onclick="ui.level='${k}';renderHome()">
+      <span class="lv-badge">${k}</span><span class="lv-emoji">${v.emoji}</span>
+      <h3>${v.name}关</h3><div class="desc">${v.desc}</div>
+      <div class="lv-progress">题库 ${total} 题 · 已掌握难题 ${done}</div></div>`;
+  }).join('');
+  const md=document.getElementById('modeList');
+  md.innerHTML=Object.entries(MODES).map(([k,v])=>
+    `<div class="mode ${ui.mode===k?'sel':''}" onclick="ui.mode='${k}';renderHome()">
+      <span class="m-emoji">${v.emoji}</span><b>${v.name}</b><span>${v.desc}</span></div>`).join('');
+
+  const avg=S.times.length?Math.round(S.times.reduce((a,b)=>a+b,0)/S.times.length):0;
+  document.getElementById('statBox').innerHTML=`
+    <div class="stat"><div class="num">${S.bestCombo}</div><div class="lbl">🔥 最高连对</div></div>
+    <div class="stat"><div class="num">${avg||'—'}<small style="font-size:13px">s</small></div><div class="lbl">⏱ 平均用时</div></div>
+    <div class="stat"><div class="num">${S.mastered.length}</div><div class="lbl">🎓 已掌握难题</div></div>
+    <div class="stat"><div class="num">${S.totalSolved}</div><div class="lbl">✅ 累计解出</div></div>`;
+  const tips={normal:'每做对一题都会看到「标准解法三步」，慢慢把思路装进脑子里。',
+    speed:'3 分钟倒计时！重点练速度，答得越快星星越多 ⭐',
+    drill:'只出竞赛级难题和你错过的题，连续独立做对 2 次才算掌握 💪'};
+  document.getElementById('startTip').textContent=
+    (ui.mode==='drill'&&ui.level!=='L3'?'💡 小建议：选「挑战关」再配难题特训，练难题效果最好！　':'' )+tips[ui.mode];
+  document.getElementById('lvHint').textContent=ui.level==='L3'?'这里的题最烧脑，加油！':'难度会一点点升级';
+}
+
+/* ================= 出题 ================= */
+function pickQuestion(){
+  let pool=BANK[ui.level];
+  if(G.mode==='drill'){
+    // 错题优先，其次 hard 难题
+    const wrongKeys=Object.keys(S.wrong)
+      .filter(k=>k.startsWith(ui.level+'|') && S.wrong[k].fails>0 && !S.mastered.includes(k))
+      .map(k=>k.split('|')[1]);
+    const wrongPool=pool.filter(q=>wrongKeys.includes(q.key));
+    const hardPool=pool.filter(q=>q.hard && !S.mastered.includes(ui.level+'|'+q.key));
+    if(wrongPool.length && Math.random()<0.55) pool=wrongPool;
+    else if(hardPool.length) pool=hardPool;
+  }
+  let q,tries=0;
+  do{ q=pool[Math.floor(Math.random()*pool.length)]; tries++; }
+  while(q.key===G.lastKey && tries<12 && pool.length>1);
+  G.lastKey=q.key;
+  return q;
+}
+
+/* ================= 对局控制 ================= */
+function startGame(){
+  G={mode:ui.mode,level:ui.level,no:0,score:0,combo:0,solved:0,q:null,
+     cards:[],sel:[],trail:[],stack:[],hints:0,startAt:0,t0:0,lastKey:null,
+     totalMs:180000,leftMs:180000,roundTimes:[],finished:false};
+  showView('game');nextQuestion();
+}
+function quitGame(){
+  clearInterval(timerId);closeMask('reviewMask');closeMask('coachMask');
+  showView('home');renderHome();
+}
+
+function nextQuestion(){
+  if(G.finished)return;
+  if(G.mode==='speed' && G.leftMs<=0){ endSpeed(); return; }
+  G.no++; G.q=pickQuestion();
+  G.cards=G.q.n.map((v,i)=>({id:i+1,v}));
+  G.sel=[];G.trail=[];G.stack=[];G.hints=0;
+  G.startAt=Date.now();
+  document.getElementById('hintBox').innerHTML='';
+  document.getElementById('hintBtn').textContent='💡 提示 0/3';
+  renderHUD();renderCards();renderTrail();renderCoach();
+  clearInterval(timerId);
+  timerId=setInterval(tick,200);
+}
+function tick(){
+  const sec=(Date.now()-G.startAt)/1000;
+  const target=LEVELS[ui.level].target;
+  if(G.mode==='speed'){
+    G.leftMs-=200;
+    if(G.leftMs<=0){clearInterval(timerId);endSpeed();return;}
+    document.getElementById('hudTimer').textContent='⏱ 剩 '+Math.ceil(G.leftMs/1000)+' 秒';
+    document.getElementById('hudTimer').className='hud timer'+(G.leftMs<30000?' danger':'');
+    const p=G.leftMs/G.totalMs*100;
+    const f=document.getElementById('timeFill');f.style.width=p+'%';f.className=p<25?'warn':'';
+  }else{
+    document.getElementById('hudTimer').textContent='⏱ '+Math.floor(sec)+'s / 目标 '+target+'s';
+    const p=Math.max(0,100-sec/target*100);
+    const f=document.getElementById('timeFill');f.style.width=p+'%';f.className=p<35?'warn':'';
+    document.getElementById('hudTimer').className='hud timer'+(sec>target?' danger':'');
+  }
+}
+function renderHUD(){
+  const L=LEVELS[ui.level];
+  document.getElementById('hudLevel').textContent=L.emoji+' '+L.name+'关';
+  document.getElementById('hudNo').textContent='第 '+G.no+' 题';
+  document.getElementById('hudCombo').textContent='🔥 连对 '+G.combo;
+  document.getElementById('hudScore').textContent='⭐ '+G.score+' 分';
+  document.getElementById('qTag').textContent=G.q.hard?'🔥 竞赛难题 · 解法很少':'💡 '+G.q.tags[0];
+}
+
+/* ================= 卡牌与运算 ================= */
+function renderCards(){
+  const box=document.getElementById('cardBox');
+  box.innerHTML=G.cards.map((c,i)=>
+    `<div class="card ${G.sel.includes(c.id)?'sel':''}" onclick="selectCard(${c.id})">
+      <span class="idx">${i+1}</span>${c.v}<span class="tag">${G.cards.length===1?'最后一步!':'点我'}</span></div>`).join('');
+  const opBox=document.getElementById('opBox');
+  opBox.innerHTML=['+','-','×','÷'].map(o=>
+    `<button class="op ${G.sel.length===2?'ready':''}" onclick="applyOp('${o==='-'?'-':o==='×'?'*':o==='÷'?'/':'+'}')">${o}</button>`).join('');
+}
+function selectCard(id){
+  if(G.finished)return;
+  const i=G.sel.indexOf(id);
+  if(i>=0)G.sel.splice(i,1);
+  else{ if(G.sel.length>=2)G.sel.shift(); G.sel.push(id); }
+  playSound('tap');renderCards();renderCoach();
+}
+function applyOp(op){
+  if(G.sel.length!==2){toast('先点两张数字牌哦～');return;}
+  const a=G.cards.find(c=>c.id===G.sel[0]),b=G.cards.find(c=>c.id===G.sel[1]);
+  let x=a.v,y=b.v,r,showX=x,showY=y;
+  if(op==='-'||op==='/'){
+    // 自动用大数在前，保证结果是非负整数，符合三年级认知
+    if(y>x){const t=x;x=y;y=t;}
+    showX=x;showY=y;
+  }
+  if(op==='+')r=x+y;
+  else if(op==='*')r=x*y;
+  else if(op==='-')r=x-y;
+  else{
+    if(y===0||x%y!==0){toast('这一步除不尽哦，换两张牌或换个符号试试','bad');playSound('no');return;}
+    r=x/y;
+  }
+  if(r<0||r>999){toast('这个结果太大啦，换一种试试','bad');return;}
+  // 保存快照用于撤销
+  G.stack.push({cards:G.cards.map(c=>({...c})),trail:G.trail.slice()});
+  const label={'+':'+','-':'-','*':'×','/':'÷'}[op];
+  G.trail.push({x:showX,op:label,y:showY,r});
+  const rest=G.cards.filter(c=>c.id!==a.id&&c.id!==b.id);
+  G.nextId=(G.nextId||100)+1;
+  rest.push({id:G.nextId,v:r});
+  G.cards=rest;G.sel=[];
+  playSound('merge');renderCards();renderTrail();renderCoach();
+  if(G.cards.length===1){
+    if(G.cards[0].v===24) finish(true,false);
+    else{
+      toast('只剩 '+G.cards[0].v+' 啦，不是 24～点「撤销一步」再试试','bad');
+      playSound('no');
+    }
+  }
+}
+function undo(){
+  if(!G.stack.length){toast('已经是第一步啦');return;}
+  const s=G.stack.pop();G.cards=s.cards;G.trail=s.trail;G.sel=[];
+  playSound('tap');renderCards();renderTrail();renderCoach();
+}
+function resetQ(){
+  G.cards=G.q.n.map((v,i)=>({id:i+1,v}));G.sel=[];G.trail=[];G.stack=[];
+  playSound('tap');renderCards();renderTrail();renderCoach();toast('重新来，深呼吸，倒着想想～');
+}
+function skipQ(){ finish(false,true); }
+function renderTrail(){
+  const box=document.getElementById('trailBox');
+  if(!G.trail.length){box.innerHTML='<span class="empty">还没有开始，先选两张牌吧～</span>';return;}
+  box.innerHTML=G.trail.map((s,i)=>
+    `<div class="step"><b>第${i+1}步</b>　${s.x} ${s.op} ${s.y} = ${s.r}</div>`).join('');
+}
+
+/* ================= 思路小助手 ================= */
+/* 判断剩下的几张牌能不能真的凑出 target（只做整数、非负运算），
+   保证给孩子的引导是可实现的，不会指错方向 */
+function canMake(vals,target){
+  if(vals.length===1)return vals[0]===target;
+  for(let i=0;i<vals.length;i++)for(let j=i+1;j<vals.length;j++){
+    let x=vals[i],y=vals[j];
+    if(y>x){const t=x;x=y;y=t;}
+    const rest=vals.filter((_,k)=>k!==i&&k!==j);
+    const cands=[x+y,x*y,x-y];
+    if(y!==0&&x%y===0)cands.push(x/y);
+    for(const r of cands){
+      if(r<0||r>120)continue;
+      if(canMake(rest.concat(r),target))return true;
+    }
+  }
+  return false;
+}
+function renderCoach(){
+  const el=document.getElementById('coachText');
+  if(G.cards.length===1)return;
+  const vs=G.cards.map(c=>c.v);
+  // 实时思路引导：找出已经凑出来的 24 的"好朋友"，并验证剩下的牌确实能凑出另一半
+  const friends=[[3,8],[4,6],[2,12]];
+  let msg='',found=false;
+  for(const [p,q] of friends){
+    for(const [have,need] of [[p,q],[q,p]]){
+      const idx=vs.indexOf(have);
+      if(idx<0)continue;
+      const rest=vs.filter((_,k)=>k!==idx);
+      if(!canMake(rest,need))continue;
+      msg=`已经凑出 <em>${have}</em> 啦！再用剩下的牌凑出 <em>${need}</em>，就能 <em>${have} × ${need} = 24</em> 🎯`;
+      found=true;break;
+    }
+    if(found)break;
+  }
+  if(!msg){
+    if(G.trail.length===0) msg='先别急着乱试！想想 24 可以拆成 <em>3×8</em>、<em>4×6</em>、<em>2×12</em>，找找手里的牌能凑出哪一对。';
+    else if(Math.max(...vs)>20) msg=`现在有个大数 <em>${Math.max(...vs)}</em>，试试用减法或除法把它变小，会更容易凑到 24。`;
+    else msg='很好，继续！<em>倒着想</em>：最后一步如果是乘法，需要哪两个数？还差哪一个？';
+  }
+  el.innerHTML=msg;
+}
+function giveHint(){
+  if(G.hints>=3){toast('三层提示都用完啦，看看完整解法吧 💡');return;}
+  G.hints++;
+  const q=G.q,box=document.getElementById('hintBox');
+  let txt='';
+  if(G.hints===1)txt=`<div><b>第 1 层 · 思路方向：</b>${q.h1}</div>`;
+  if(G.hints===2)txt=`<div><b>第 2 层 · 第一步：</b>${q.h2}</div>`;
+  if(G.hints===3){
+    const steps=q.steps.map((s,i)=>`${i+1}) ${s[0]} ${s[1]} ${s[2]} = ${s[3]}`).join('　→　');
+    txt=`<div><b>第 3 层 · 完整解法：</b>${steps}</div>`;
+  }
+  box.innerHTML+=txt;
+  document.getElementById('hintBtn').textContent='💡 提示 '+G.hints+'/3';
+  playSound('tap');
+}
+
+/* ================= 结算 & 复盘 ================= */
+function finish(success,skipped){
+  if(G.finished)return;
+  G.finished=true;clearInterval(timerId);
+  const sec=Math.max(1,Math.round((Date.now()-G.startAt)/1000));
+  const target=LEVELS[ui.level].target;
+  const q=G.q,key=ui.level+'|'+q.key;
+  const rec=S.wrong[key]||{fails:0,solved:0,streak:0};
+
+  if(success){
+    G.solved++;G.combo++;S.totalSolved++;S.bestCombo=Math.max(S.bestCombo,G.combo);
+    S.times.push(sec);if(S.times.length>60)S.times.shift();
+    let stars=G.hints===0&&sec<=target*0.4?3:(G.hints===0&&sec<=target?2:1);
+    let gain=100+stars*30+G.combo*10-G.hints*20;
+    G.score+=gain;
+    rec.solved++;
+    if(q.hard||G.mode==='drill'){
+      if(G.hints===0)rec.streak++; else rec.streak=0;
+      if(rec.streak>=2&&!S.mastered.includes(key))S.mastered.push(key);
+    }
+    if(G.mode==='drill')rec.fails=Math.max(0,rec.fails-1);
+    G.roundTimes.push(sec);
+    playSound('win');confetti();
+  }else{
+    G.combo=0;rec.fails++;rec.streak=0;
+    playSound('no');
+  }
+  S.wrong[key]=rec;saveStats();
+  renderHUD();
+  showReview(success,skipped,sec,rec);
+}
+
+function showReview(success,skipped,sec,rec){
+  const q=G.q,L=LEVELS[ui.level];
+  const stars=success?(G.hints===0&&sec<=L.target*0.4?3:(G.hints===0&&sec<=L.target?2:1)):0;
+  const praise=success?PRAISE[Math.floor(Math.random()*PRAISE.length)]:CHEER[Math.floor(Math.random()*CHEER.length)];
+  const stepsHtml=q.steps.map((s,i)=>
+    `<div class="sol-step"><span class="no">${i+1}</span><span class="eq">${s[0]} ${s[1]} ${s[2]} = <b style="color:#FF6B4A">${s[3]}</b></span></div>`).join('');
+  const myHtml=G.trail.length?G.trail.map(s=>`${s.x} ${s.op} ${s.y} = ${s.r}`).join(' → '):'（还没有合并过）';
+  let drillNote='';
+  if(q.hard||G.mode==='drill'){
+    const mastered=S.mastered.includes(ui.level+'|'+q.key);
+    drillNote=`<div class="insight">🔥 <b>难题特训</b>：这道题已独立做对 <b>${rec.streak}</b> 次（连续 2 次即掌握）${mastered?' · <b>🎓 已掌握！</b>':'，还没掌握的话它还会再出现哦。'}</div>`;
+  }
+  const nextLabel=G.mode==='speed'?'⚡ 继续冲':'下一题 →';
+  document.getElementById('reviewBox').innerHTML=`
+    <div class="result-hero">${success?'🏆':'🦉'}</div>
+    <h2>${success?'算出来啦！':'看看这题的思路'}</h2>
+    <div class="sub">${praise}</div>
+    ${success?`<div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3-stars)}</div>`:''}
+    <div class="scoreline">
+      <div><b>${sec}<small style="font-size:13px">s</small></b><span>⏱ 本题用时</span></div>
+      <div><b>${G.combo}</b><span>🔥 当前连对</span></div>
+      <div><b>${G.score}</b><span>⭐ 累计得分</span></div>
+    </div>
+    <div class="review">
+      <h4>🦉 思路复盘 · 标准解法三步</h4>
+      ${stepsHtml}
+      <div class="tags">${q.tags.map(t=>`<span>${t}</span>`).join('')}</div>
+      <div class="mytrail">🧩 你的步骤：${myHtml}</div>
+      <div class="insight">💡 <b>记住这个套路</b>：${q.tags[0]}。下次遇到类似的题，先倒着想 24 能拆成什么，速度就会越来越快！</div>
+      ${drillNote}
+    </div>
+    <div class="modal-btns">
+      ${success?'':`<button class="btn green" onclick="retryQ()">🔄 再试一次</button>`}
+      <button class="btn orange" onclick="afterReview()">${nextLabel}</button>
+      <button class="btn ghost" onclick="quitGame()">🏠 回首页</button>
+    </div>`;
+  openMask('reviewMask');
+}
+function retryQ(){
+  closeMask('reviewMask');G.finished=false;
+  G.cards=G.q.n.map((v,i)=>({id:i+1,v}));G.sel=[];G.trail=[];G.stack=[];
+  G.startAt=Date.now();clearInterval(timerId);timerId=setInterval(tick,200);
+  renderCards();renderTrail();renderCoach();
+}
+function afterReview(){
+  closeMask('reviewMask');G.finished=false;
+  if(G.mode==='speed'&&G.leftMs<=0){endSpeed();return;}
+  if(G.mode!=='speed'&&G.no%8===0&&G.solved>0){showSummary(null,false);return;}
+  nextQuestion();
+}
+function endSpeed(){
+  clearInterval(timerId);G.finished=true;
+  const avg=G.roundTimes.length?Math.round(G.roundTimes.reduce((a,b)=>a+b,0)/G.roundTimes.length):0;
+  const fastest=G.roundTimes.length?Math.min(...G.roundTimes):0;
+  const isRecord=G.solved>(S.bestSpeed||0);
+  if(isRecord)S.bestSpeed=G.solved;saveStats();
+  showSummary(`
+    <h2>⏰ 时间到！</h2>
+    <div class="sub">${isRecord?'🎉 新纪录！刷新了自己的最好成绩':'这一轮练得不错，再来一轮会更快～'}</div>
+    <div class="summary-grid">
+      <div><b>${G.solved}</b><span>✅ 做对题数</span></div>
+      <div><b>${G.score}</b><span>⭐ 本轮得分</span></div>
+      <div><b>${avg||'—'}<small style="font-size:13px">s</small></b><span>⏱ 平均每题</span></div>
+      <div><b>${fastest||'—'}<small style="font-size:13px">s</small></b><span>⚡ 最快一题</span></div>
+    </div>
+    <div class="insight">💡 速度小技巧：先扫一眼有没有 3、8、4、6、2、12，有就优先凑乘法好朋友；没有再考虑加减。<b>先想 3 秒再动手</b>，反而更快！</div>`,true);
+}
+function showSummary(custom,restart){
+  clearInterval(timerId);G.finished=true;
+  const avg=G.roundTimes.length?Math.round(G.roundTimes.reduce((a,b)=>a+b,0)/G.roundTimes.length):0;
+  const nextBtn=restart
+    ? `<button class="btn orange" onclick="closeMask('reviewMask');G.finished=false;G.no=0;G.roundTimes=[];G.score=0;G.combo=0;G.leftMs=G.totalMs;nextQuestion()">再来一轮 🔁</button>`
+    : `<button class="btn orange" onclick="closeMask('reviewMask');G.finished=false;G.roundTimes=[];nextQuestion()">继续闯关 →</button>`;
+  document.getElementById('reviewBox').innerHTML=(custom||`
+    <div class="result-hero">🎖️</div><h2>阶段小结算</h2>
+    <div class="sub">已经完成 ${G.no} 题啦，休息一下下～</div>
+    <div class="summary-grid">
+      <div><b>${G.solved}</b><span>✅ 做对题数</span></div>
+      <div><b>${G.combo}</b><span>🔥 当前连对</span></div>
+      <div><b>${avg||'—'}<small style="font-size:13px">s</small></b><span>⏱ 平均每题</span></div>
+      <div><b>${G.score}</b><span>⭐ 累计得分</span></div>
+    </div>
+    <div class="insight">🦉 猫头鹰老师说：做得快的秘诀不是手快，是<b>先看清套路再动手</b>。继续加油！</div>`)
+    +`<div class="modal-btns">
+      ${nextBtn}
+      <button class="btn ghost" onclick="quitGame()">🏠 回首页</button>
+    </div>`;
+  openMask('reviewMask');
+}
+
+/* ================= 弹层 / 音效 / 动画 ================= */
+function showView(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('on'));document.getElementById(id).classList.add('on');}
+function openMask(id){document.getElementById(id).classList.add('on');}
+function closeMask(id){document.getElementById(id).classList.remove('on');}
+function openCoach(){openMask('coachMask');}
+function toggleMute(){muted=!muted;document.getElementById('muteBtn').textContent=muted?'🔇 音效关':'🔊 音效开';if(!muted)playSound('tap');}
+let toastId=null;
+function toast(msg,bad){
+  const t=document.getElementById('toast');t.textContent=msg;t.className='toast on'+(bad?' bad':'');
+  clearTimeout(toastId);toastId=setTimeout(()=>t.className='toast',2000);
+}
+let actx=null;
+function playSound(type){
+  if(muted)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const now=actx.currentTime;
+    const seq={tap:[[520,.05]],merge:[[660,.07]],no:[[220,.14],[170,.16]],
+      win:[[523,.10],[659,.12],[784,.14],[1046,.24]]}[type]||[[440,.08]];
+    let t=now;
+    seq.forEach(([f,d])=>{
+      const o=actx.createOscillator(),g=actx.createGain();
+      o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.015);
+      g.gain.exponentialRampToValueAtTime(.0001,t+d);
+      o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+d+.02);t+=d*0.85;
+    });
+  }catch(e){}
+}
+function confetti(){
+  const chars=['⭐','✨','🎉','🌟','💫'];
+  for(let i=0;i<18;i++){
+    const s=document.createElement('div');s.className='stars-fly';s.textContent=chars[i%chars.length];
+    s.style.left=(15+Math.random()*70)+'vw';s.style.top=(5+Math.random()*25)+'vh';
+    s.style.animation=`starfall ${1.1+Math.random()*.9}s ease-in forwards`;
+    s.style.animationDelay=(Math.random()*.4)+'s';
+    document.body.appendChild(s);setTimeout(()=>s.remove(),2400);
+  }
+}
+
+renderHome();
+</script>
+</body>
+</html>
