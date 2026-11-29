@@ -70,7 +70,9 @@ assert '</script' not in data.lower(), '题库内容包含危险字符串'
 html = tpl.replace('__BANK_JSON__', data)
 out = BASE / '24点挑战赛.html'
 out.write_text(html, encoding='utf-8')
-print(f'已生成 {out.name}（{len(html.encode("utf-8")) // 1024} KB，单文件、无需联网/服务器）')
+# index.html 是 GitHub Pages 的入口，必须与主文件保持同步，否则线上会停留在旧版本
+(BASE / 'index.html').write_text(html, encoding='utf-8')
+print(f'已生成 {out.name} + index.html（各 {len(html.encode("utf-8")) // 1024} KB，单文件、无需联网/服务器）')
 
 # ---------- 抽出 JS 供 node 语法检查 ----------
 scripts = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S)
