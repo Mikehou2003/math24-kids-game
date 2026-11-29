@@ -76,16 +76,35 @@ body::after{width:420px;height:420px;background:rgba(255,201,74,.13);bottom:-180
 .level .lv-badge{position:absolute;top:12px;right:12px;background:var(--c);color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px}
 .level .lv-progress{margin-top:10px;font-size:12px;font-weight:700;color:var(--c)}
 
-.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .mode{
-  border:3px solid var(--line);border-radius:20px;padding:14px 12px;cursor:pointer;background:#fff;text-align:center;
+  border:3px solid var(--line);border-radius:20px;padding:12px 8px;cursor:pointer;background:#fff;text-align:center;
   transition:transform .15s,border-color .15s,background .15s;
 }
 .mode:hover{transform:translateY(-3px)}
 .mode.sel{border-color:var(--blue);background:#F2F7FF}
-.mode .m-emoji{font-size:26px;display:block}
-.mode b{display:block;margin:4px 0 2px;font-size:15px}
-.mode span{font-size:11.5px;color:var(--ink2);line-height:1.5;display:block}
+.mode .m-emoji{font-size:24px;display:block}
+.mode b{display:block;margin:4px 0 2px;font-size:14px}
+.mode span{font-size:11px;color:var(--ink2);line-height:1.45;display:block}
+
+.group-advice{background:linear-gradient(120deg,#FFF3E6,#F1F7FF);border:2px solid #FFD98A;border-radius:16px;padding:11px 15px;font-size:13.5px;font-weight:700;margin-bottom:12px;line-height:1.65}
+.group-advice b{color:var(--orange)}
+.groups{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.gcard{
+  border:3px solid var(--line);border-radius:20px;padding:14px 12px;cursor:pointer;background:#fff;
+  transition:transform .15s,border-color .15s,box-shadow .15s;
+}
+.gcard:hover{transform:translateY(-3px)}
+.gcard.sel{border-color:var(--c);box-shadow:0 5px 0 var(--c),0 12px 22px rgba(0,0,0,.10);transform:translateY(-2px)}
+.gcard .g-emoji{font-size:26px;display:block;line-height:1.1}
+.gcard b{display:block;font-size:14.5px;margin:5px 0 3px}
+.gcard .g-tip{font-size:11.5px;color:var(--ink2);line-height:1.5;display:block;min-height:34px}
+.gcard .g-stat{font-size:11px;font-weight:800;color:var(--c);margin-top:8px}
+.gcard .g-bar{height:7px;background:#EEF1F8;border-radius:99px;margin-top:6px;overflow:hidden}
+.gcard .g-bar i{display:block;height:100%;border-radius:99px;background:var(--c);transition:width .3s}
+.gcard.mix{--c:#9B7BF0}
+.pace-toggle{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:13.5px;font-weight:700;color:var(--ink2);cursor:pointer}
+.pace-toggle input{width:18px;height:18px;accent-color:var(--orange);cursor:pointer}
 
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
 .stat{background:#fff;border-radius:18px;padding:14px 10px;text-align:center;box-shadow:0 4px 0 rgba(51,56,77,.06)}
@@ -206,7 +225,7 @@ body::after{width:420px;height:420px;background:rgba(255,201,74,.13);bottom:-180
 .toast.bad{border-color:var(--orange);color:var(--orange-d)}
 
 @media(max-width:680px){
-  .levels,.modes,.stats,.coach-grid{grid-template-columns:repeat(2,1fr)}
+  .levels,.modes,.stats,.coach-grid,.groups{grid-template-columns:repeat(2,1fr)}
   .hero h1{font-size:27px}
   .card{width:78px;height:96px;font-size:34px;border-radius:18px}
   .cards{gap:10px}
@@ -215,7 +234,7 @@ body::after{width:420px;height:420px;background:rgba(255,201,74,.13);bottom:-180
   .panel{padding:16px}
   .scoreline{grid-template-columns:repeat(3,1fr)}
 }
-@media(max-width:400px){.levels,.modes{grid-template-columns:1fr}}
+@media(max-width:400px){.levels,.modes,.groups{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -241,10 +260,17 @@ body::after{width:420px;height:420px;background:rgba(255,201,74,.13);bottom:-180
   <div class="section-title">⚡ 第二步：选练法 <small>想练难题就选「难题特训」</small></div>
   <div class="modes" id="modeList"></div>
 
+  <div id="groupArea" style="display:none">
+    <div class="section-title">📚 第三步：选要练的规律 <small>同一组全是同一种解法结构</small></div>
+    <div class="group-advice" id="groupAdvice"></div>
+    <div class="groups" id="groupList"></div>
+    <label class="pace-toggle"><input type="checkbox" id="paceChk" onchange="ui.pace=this.checked;renderHome()"> ⏱ 按比赛节奏练（每题 12 秒 · 对应 25 题 / 5 分钟）</label>
+  </div>
+
   <div class="stats" id="statBox"></div>
 
   <div class="start-row">
-    <button class="btn orange" onclick="startGame()">🚀 开始挑战</button>
+    <button class="btn orange" id="startBtn" onclick="startGame()">🚀 开始挑战</button>
     <div class="tip-under" id="startTip"></div>
   </div>
 </div>
@@ -329,6 +355,57 @@ body::after{width:420px;height:420px;background:rgba(255,201,74,.13);bottom:-180
 <script>
 /* ================= 数据 & 配置 ================= */
 const BANK = JSON.parse(document.getElementById('bank-data').textContent);
+const ALL = [].concat(BANK.L1, BANK.L2, BANK.L3);
+
+/* 解题规律分组：按「最后一步怎么凑出 24」划分，同组解法结构完全一致 */
+const GROUPS = {
+  mul38 :{name:'3 × 8 好朋友',  emoji:'🍀',color:'#2FA98C',tip:'先凑出 3 和 8，再相乘'},
+  mul46 :{name:'4 × 6 好朋友',  emoji:'🌿',color:'#3D6FE0',tip:'先凑出 4 和 6，再相乘'},
+  mul212:{name:'2 × 12 好朋友', emoji:'🌳',color:'#7B5AD0',tip:'先凑出 2 和 12，再相乘'},
+  mul1  :{name:'凑 1 消去',     emoji:'🎩',color:'#C98A00',tip:'把多余一张牌变成 1，乘进去大小不变'},
+  add   :{name:'加法凑 24',     emoji:'➕',color:'#E87A1A',tip:'把 24 拆成两个数相加，分别凑出来'},
+  sub   :{name:'减法凑 24',     emoji:'➖',color:'#E85436',tip:'多退少补：先凑大一点，再减掉多余的'},
+  div   :{name:'除法凑 24',     emoji:'➗',color:'#2C9C93',tip:'先凑出 48 / 72 / 96，再整除成 24'}
+};
+const GROUP_KEYS = Object.keys(GROUPS);
+const GROUP_POOL = {};
+GROUP_KEYS.forEach(g=>{ GROUP_POOL[g]=ALL.filter(q=>q.groups.indexOf(g)>=0); });
+
+/* 题库只存解法，思路标签与三层提示在这里按当前解法生成，省体积、也更贴合所练的组 */
+function enrichOne(q,g){
+  const src=(g&&q.routes&&q.routes[g])?q.routes[g]:q.steps;
+  const t=JSON.parse(JSON.stringify(src));
+  q.steps=t;
+  const last=t[t.length-1], a=last[0], op=last[1], b=last[2];
+  const tags=[]; let h1='';
+  if(op==='×'){
+    tags.push('找乘法好朋友：'+a+' × '+b+' = 24');
+    h1='倒着想！24 可以拆成两个数相乘，比如 3×8、4×6、2×12。先看看手里的牌能不能凑出这样的一对。';
+  }else if(op==='+'){
+    tags.push('拆成两半：'+a+' + '+b+' = 24');
+    h1='倒着想！24 可以拆成两个数相加。先想办法凑出一个接近 24 的数，再补上剩下的一点。';
+  }else if(op==='-'){
+    tags.push('多退少补：'+a+' - '+b+' = 24');
+    h1='试试「多退少补」：先凑出一个比 24 大一点点的数，再把多出来的减掉。';
+  }else{
+    tags.push('除法凑 24：'+a+' ÷ '+b+' = 24');
+    h1='24 也能由除法得到，比如 48÷2 = 24。先想想怎么把被除数凑出来。';
+  }
+  const ops=t.map(s=>s[1]);
+  if(ops.indexOf('÷')>=0){tags.push('这题要用到 ÷（注意要能整除）');h1+=' 这道题会用到除法哦。';}
+  if(ops.indexOf('-')>=0)tags.push('先用减法把数变小');
+  if(q.cnt<=2){tags.push('解法很少 · 要一步一步倒着推');h1+=' 这题解法不多，别乱碰，按顺序倒着推更有效。';}
+  if(Math.max.apply(null,q.n)>=11){tags.push('大数字：先想办法变小');h1+=' 数字比较大，先用减或除把它变小会更容易。';}
+  const f=t[0];
+  q.tags=tags;
+  q.h1=h1;
+  q.h2='第一步：先算 '+f[0]+' '+f[1]+' '+f[2]+' = '+f[3]+'，把这两张牌合成一张。';
+  q.key=q.key||q.n.join('-');
+  q.curGroup=g||q.groups[0];
+  return q;
+}
+ALL.forEach(q=>enrichOne(q,q.groups[0]));
+
 const LEVELS = {
   L1:{name:'入门',emoji:'🌱',color:'#4EC5A8',desc:'小数字 · 有乘法好朋友<br>先把方法练熟',target:60},
   L2:{name:'提高',emoji:'🌟',color:'#5B8FF9',desc:'要两步变形 · 加减乘混合<br>开始动脑筋',target:90},
@@ -337,23 +414,36 @@ const LEVELS = {
 const MODES = {
   normal:{name:'闯关练习',emoji:'🎯',desc:'一题一题来，做完看思路复盘'},
   speed:{name:'限时竞速',emoji:'⚡',desc:'3 分钟倒计时，比谁又快又准'},
-  drill:{name:'难题特训',emoji:'🔥',desc:'专攻不会的难题 + 错题，练到掌握'}
+  drill:{name:'难题特训',emoji:'🔥',desc:'专攻不会的难题 + 错题，练到掌握'},
+  group:{name:'分组专项',emoji:'📚',desc:'按解题规律分组，把一种套路练到条件反射'}
 };
 const PRAISE=['太棒了，思路很清楚！','漂亮！这一题解得又快又好 🎉','厉害啦，你找到关键的一步了！','真棒，猫头鹰老师给你鼓掌 👏','又拿下一题，越来越熟练了！'];
 const CHEER=['没关系，看看标准解法，下次就会了～','这题有点难，学会方法就赢啦 💪','差一点点！记住这个套路，下次一定行','别灰心，难题就是用来变强的 🌈'];
 
 /* ================= 状态 ================= */
 let S = loadStats();
-let ui = {level:'L1', mode:'normal'};
+let ui = {level:'L1', mode:'normal', group:'mul38', pace:false};
 let G = null;      // 当前对局
 let timerId = null;
 let muted = false;
 
 function loadStats(){
-  try{ const s=JSON.parse(localStorage.getItem('game24_v1')); if(s&&s.wrong) return Object.assign(blank(),s); }catch(e){}
+  try{
+    const s=JSON.parse(localStorage.getItem('game24_v1'));
+    if(s&&s.wrong) return Object.assign(blank(),s,{groups:s.groups||{}});
+  }catch(e){}
   return blank();
 }
-function blank(){return {bestCombo:0,totalSolved:0,times:[],mastered:[],wrong:{},bestSpeed:0,runs:0};}
+function blank(){return {bestCombo:0,totalSolved:0,times:[],mastered:[],wrong:{},bestSpeed:0,runs:0,groups:{}};}
+function groupStat(g){ return S.groups[g]||{seen:0,solved:0,indep:0,times:[]}; }
+function weakGroup(){
+  const tried=GROUP_KEYS.filter(g=>groupStat(g).seen>=3);
+  if(!tried.length)return null;
+  return tried.reduce((a,b)=>{
+    const ra=groupStat(a).solved/groupStat(a).seen, rb=groupStat(b).solved/groupStat(b).seen;
+    return ra<=rb?a:b;
+  });
+}
 function saveStats(){ try{localStorage.setItem('game24_v1',JSON.stringify(S));}catch(e){} }
 function resetStats(){
   if(!confirm('确定清空所有成绩、错题本和已掌握的难题吗？'))return;
@@ -376,6 +466,32 @@ function renderHome(){
     `<div class="mode ${ui.mode===k?'sel':''}" onclick="ui.mode='${k}';renderHome()">
       <span class="m-emoji">${v.emoji}</span><b>${v.name}</b><span>${v.desc}</span></div>`).join('');
 
+  // 分组专项：选中该模式才展开分组卡片
+  const area=document.getElementById('groupArea');
+  area.style.display=ui.mode==='group'?'block':'none';
+  if(ui.mode==='group'){
+    const weak=weakGroup();
+    document.getElementById('groupAdvice').innerHTML=weak
+      ? `🦉 <b>建议先练「${GROUPS[weak].name}」</b>：这一组正确率最低，先把弱项补上，比赛才不会被灵活题目卡住。`
+      : `🦉 <b>先挑一个规律练</b>：同一组里每道题的解法结构完全一样，连着刷就能形成条件反射。练到八成正确后，记得切「🔀 混合复习」防止认死套路。`;
+    let cards=GROUP_KEYS.map(g=>{
+      const st=groupStat(g), rate=st.seen?Math.round(st.solved/st.seen*100):0;
+      return `<div class="gcard ${ui.group===g?'sel':''}" style="--c:${GROUPS[g].color}" onclick="ui.group='${g}';renderHome()">
+        <span class="g-emoji">${GROUPS[g].emoji}</span><b>${GROUPS[g].name}</b>
+        <span class="g-tip">${GROUPS[g].tip}</span>
+        <div class="g-stat">${GROUP_POOL[g].length} 题 · 已练 ${st.seen} · 正确率 ${st.seen?rate+'%':'—'}</div>
+        <div class="g-bar"><i style="width:${rate}%"></i></div></div>`;
+    }).join('');
+    const ms=groupStat('mix'), mrate=ms.seen?Math.round(ms.solved/ms.seen*100):0;
+    cards+=`<div class="gcard mix ${ui.group==='mix'?'sel':''}" onclick="ui.group='mix';renderHome()">
+      <span class="g-emoji">🔀</span><b>混合复习</b>
+      <span class="g-tip">7 种规律全部打乱，专治「只会认套路」</span>
+      <div class="g-stat">${ALL.length} 题 · 已练 ${ms.seen} · 正确率 ${ms.seen?mrate+'%':'—'}</div>
+      <div class="g-bar"><i style="width:${mrate}%"></i></div></div>`;
+    document.getElementById('groupList').innerHTML=cards;
+    const chk=document.getElementById('paceChk'); if(chk)chk.checked=ui.pace;
+  }
+
   const avg=S.times.length?Math.round(S.times.reduce((a,b)=>a+b,0)/S.times.length):0;
   document.getElementById('statBox').innerHTML=`
     <div class="stat"><div class="num">${S.bestCombo}</div><div class="lbl">🔥 最高连对</div></div>
@@ -384,9 +500,19 @@ function renderHome(){
     <div class="stat"><div class="num">${S.totalSolved}</div><div class="lbl">✅ 累计解出</div></div>`;
   const tips={normal:'每做对一题都会看到「标准解法三步」，慢慢把思路装进脑子里。',
     speed:'3 分钟倒计时！重点练速度，答得越快星星越多 ⭐',
-    drill:'只出竞赛级难题和你错过的题，连续独立做对 2 次才算掌握 💪'};
+    drill:'只出竞赛级难题和你错过的题，连续独立做对 2 次才算掌握 💪',
+    group:'按规律一组一组刷，把同一种解法结构练到条件反射。'};
+  let tip=tips[ui.mode];
+  if(ui.mode==='group'){
+    tip=ui.group==='mix'
+      ? '🔀 混合复习：7 种规律打乱出现，比赛题目灵活多变，这一步最关键！'
+      : '📚 本组：'+GROUPS[ui.group].name+' —— '+GROUPS[ui.group].tip;
+    if(ui.pace)tip+='　⏱ 已开启比赛节奏：每题 12 秒（25 题 / 5 分钟）。';
+  }
   document.getElementById('startTip').textContent=
-    (ui.mode==='drill'&&ui.level!=='L3'?'💡 小建议：选「挑战关」再配难题特训，练难题效果最好！　':'' )+tips[ui.mode];
+    (ui.mode==='drill'&&ui.level!=='L3'?'💡 小建议：选「挑战关」再配难题特训，练难题效果最好！　':'')+tip;
+  const sb=document.getElementById('startBtn');
+  if(sb)sb.textContent=ui.mode==='group'?'🚀 开始练这一组':'🚀 开始挑战';
   document.getElementById('lvHint').textContent=ui.level==='L3'?'这里的题最烧脑，加油！':'难度会一点点升级';
 }
 
@@ -403,18 +529,31 @@ function pickQuestion(){
     if(wrongPool.length && Math.random()<0.55) pool=wrongPool;
     else if(hardPool.length) pool=hardPool;
   }
+  // 分组专项：只从该规律的题池里出；混合复习用全量题库且规律随机切换
+  if(G.mode==='group') pool = G.group==='mix' ? ALL : GROUP_POOL[G.group];
   let q,tries=0;
   do{ q=pool[Math.floor(Math.random()*pool.length)]; tries++; }
   while(q.key===G.lastKey && tries<12 && pool.length>1);
   G.lastKey=q.key;
+  if(G.mode==='group'){
+    const g=G.group==='mix' ? q.groups[Math.floor(Math.random()*q.groups.length)] : G.group;
+    // 克隆一份，避免改动共享题库对象；按本次所练的规律重设解法与提示
+    const copy={n:q.n.slice(),routes:q.routes,groups:q.groups.slice(),
+                cnt:q.cnt,hard:q.hard,classic:q.classic,key:q.key};
+    enrichOne(copy,g);
+    G.groupKey=g;
+    return copy;
+  }
+  G.groupKey=null;
   return q;
 }
 
 /* ================= 对局控制 ================= */
 function startGame(){
-  G={mode:ui.mode,level:ui.level,no:0,score:0,combo:0,solved:0,q:null,
-     cards:[],sel:[],trail:[],stack:[],hints:0,startAt:0,t0:0,lastKey:null,
+  G={mode:ui.mode,level:ui.level,group:ui.group,pace:ui.pace,no:0,score:0,combo:0,solved:0,q:null,
+     cards:[],sel:[],trail:[],stack:[],hints:0,startAt:0,t0:0,lastKey:null,groupKey:null,
      totalMs:180000,leftMs:180000,roundTimes:[],finished:false};
+  G.target=ui.pace?12:LEVELS[ui.level].target;
   showView('game');nextQuestion();
 }
 function quitGame(){
@@ -437,7 +576,7 @@ function nextQuestion(){
 }
 function tick(){
   const sec=(Date.now()-G.startAt)/1000;
-  const target=LEVELS[ui.level].target;
+  const target=G.target||LEVELS[ui.level].target;
   if(G.mode==='speed'){
     G.leftMs-=200;
     if(G.leftMs<=0){clearInterval(timerId);endSpeed();return;}
@@ -454,7 +593,10 @@ function tick(){
 }
 function renderHUD(){
   const L=LEVELS[ui.level];
-  document.getElementById('hudLevel').textContent=L.emoji+' '+L.name+'关';
+  const badge=G.mode==='group'
+    ? (ui.group==='mix'?'🔀 混合复习':GROUPS[ui.group].emoji+' '+GROUPS[ui.group].name)
+    : L.emoji+' '+L.name+'关';
+  document.getElementById('hudLevel').textContent=badge;
   document.getElementById('hudNo').textContent='第 '+G.no+' 题';
   document.getElementById('hudCombo').textContent='🔥 连对 '+G.combo;
   document.getElementById('hudScore').textContent='⭐ '+G.score+' 分';
@@ -593,7 +735,7 @@ function finish(success,skipped){
   if(G.finished)return;
   G.finished=true;clearInterval(timerId);
   const sec=Math.max(1,Math.round((Date.now()-G.startAt)/1000));
-  const target=LEVELS[ui.level].target;
+  const target=G.target||LEVELS[ui.level].target;
   const q=G.q,key=ui.level+'|'+q.key;
   const rec=S.wrong[key]||{fails:0,solved:0,streak:0};
 
@@ -615,14 +757,33 @@ function finish(success,skipped){
     G.combo=0;rec.fails++;rec.streak=0;
     playSound('no');
   }
-  S.wrong[key]=rec;saveStats();
+  S.wrong[key]=rec;
+  // 按规律组记录掌握度：练过几题、做对几题、独立做对几题
+  if(G.mode==='group'){
+    const g=G.groupKey||G.group, st=groupStat(g);
+    st.seen++;
+    if(success){
+      st.solved++;
+      if(G.hints===0)st.indep++;
+      st.times=st.times||[];st.times.push(sec);
+      if(st.times.length>40)st.times.shift();
+    }
+    S.groups[g]=st;
+    if(G.group==='mix'){
+      const m=groupStat('mix');
+      m.seen++;if(success){m.solved++;if(G.hints===0)m.indep++;}
+      S.groups.mix=m;
+    }
+  }
+  saveStats();
   renderHUD();
   showReview(success,skipped,sec,rec);
 }
 
 function showReview(success,skipped,sec,rec){
   const q=G.q,L=LEVELS[ui.level];
-  const stars=success?(G.hints===0&&sec<=L.target*0.4?3:(G.hints===0&&sec<=L.target?2:1)):0;
+  const target=G.target||L.target;
+  const stars=success?(G.hints===0&&sec<=target*0.4?3:(G.hints===0&&sec<=target?2:1)):0;
   const praise=success?PRAISE[Math.floor(Math.random()*PRAISE.length)]:CHEER[Math.floor(Math.random()*CHEER.length)];
   const stepsHtml=q.steps.map((s,i)=>
     `<div class="sol-step"><span class="no">${i+1}</span><span class="eq">${s[0]} ${s[1]} ${s[2]} = <b style="color:#FF6B4A">${s[3]}</b></span></div>`).join('');
@@ -631,6 +792,12 @@ function showReview(success,skipped,sec,rec){
   if(q.hard||G.mode==='drill'){
     const mastered=S.mastered.includes(ui.level+'|'+q.key);
     drillNote=`<div class="insight">🔥 <b>难题特训</b>：这道题已独立做对 <b>${rec.streak}</b> 次（连续 2 次即掌握）${mastered?' · <b>🎓 已掌握！</b>':'，还没掌握的话它还会再出现哦。'}</div>`;
+  }
+  let groupNote='';
+  if(G.mode==='group'){
+    const g=G.groupKey||G.group, info=GROUPS[g]||{name:'灵活组合',tip:'先把 24 拆开，一步一步倒着推'};
+    const isMix=ui.group==='mix';
+    groupNote=`<div class="insight">📚 <b>${isMix?'本题考的规律':'本组规律'} · ${info.name}</b>：${info.tip}。${isMix?'混合复习里规律会随机切换，先看清该用哪一套再动手！':'这一组每道题都是这个结构，连着练就能形成条件反射。'}</div>`;
   }
   const nextLabel=G.mode==='speed'?'⚡ 继续冲':'下一题 →';
   document.getElementById('reviewBox').innerHTML=`
@@ -650,6 +817,7 @@ function showReview(success,skipped,sec,rec){
       <div class="mytrail">🧩 你的步骤：${myHtml}</div>
       <div class="insight">💡 <b>记住这个套路</b>：${q.tags[0]}。下次遇到类似的题，先倒着想 24 能拆成什么，速度就会越来越快！</div>
       ${drillNote}
+      ${groupNote}
     </div>
     <div class="modal-btns">
       ${success?'':`<button class="btn green" onclick="retryQ()">🔄 再试一次</button>`}

@@ -47,11 +47,11 @@ const tests = String.raw`
 let pass = 0, fail = 0;
 function ok(cond, name){ if(cond){pass++;console.log('  ✅ '+name);} else {fail++;console.log('  ❌ '+name);} }
 
-console.log('\n[1] 题库加载');
-ok(BANK.L1.length>=60 && BANK.L2.length>=60 && BANK.L3.length>=70,
-   '三级题量 '+BANK.L1.length+'/'+BANK.L2.length+'/'+BANK.L3.length);
-ok(BANK.L3.filter(q=>q.hard).length>=50, 'L3 含 '+BANK.L3.filter(q=>q.hard).length+' 道特训难题');
-ok(BANK.L3.every(q=>q.steps.length===3 && q.steps[2][3]===24), '所有解法三步且结果为 24');
+console.log('\n[1] 全量题库加载');
+ok(ALL.length>=1300, '全量题库 '+ALL.length+' 道（三级 '+BANK.L1.length+'/'+BANK.L2.length+'/'+BANK.L3.length+'）');
+ok(BANK.L3.filter(q=>q.hard).length>=500, '特训难题 '+BANK.L3.filter(q=>q.hard).length+' 道');
+ok(ALL.every(q=>q.steps.length===3 && q.steps[2][3]===24), '所有主解法三步且结果为 24');
+ok(ALL.every(q=>q.h1&&q.h2&&q.tags.length>0), '所有题目已生成思路标签与三层提示');
 
 console.log('\n[2] 逐步合并玩法（按标准解法完整走一遍）');
 ui.level='L3'; ui.mode='drill'; startGame();
@@ -131,6 +131,49 @@ ok(G.leftMs===before-400, '倒计时严格递减 400ms（'+before+' → '+G.left
 ok(/%$/.test(document.getElementById('timeFill').style.width||''), '时间条同步更新');
 G.leftMs=0;endSpeed();
 ok(document.getElementById('reviewBox').innerHTML.includes('时间到'), '时间到弹出竞速小结');
+
+console.log('\n[7] 分组专项');
+ok(Object.keys(MODES).length===4 && !!MODES.group, '新增「分组专项」模式');
+ok(GROUP_KEYS.length===7, '7 个解题规律组');
+ok(GROUP_KEYS.every(g=>GROUP_POOL[g].length>=200),
+   '每组题量 ≥200：'+GROUP_KEYS.map(g=>GROUP_POOL[g].length).join('/'));
+let routeOK=true;
+for(const q of ALL){
+  for(const g of q.groups){
+    const last=q.routes[g][q.routes[g].length-1];
+    const a=last[0],op=last[1],b=last[2];
+    let expect;
+    if(op==='×'){
+      const p=[a,b].sort((x,y)=>x-y).join(',');
+      expect=({'3,8':'mul38','4,6':'mul46','2,12':'mul212','1,24':'mul1'})[p]||'other';
+    }else expect=({'+':'add','-':'sub','÷':'div'})[op];
+    if(expect!==g){routeOK=false;break;}
+  }
+  if(!routeOK)break;
+}
+ok(routeOK, '3363 条分组解法与所属规律完全一致');
+
+ui.mode='group';ui.group='div';ui.pace=true;startGame();
+ok(G.target===12, '比赛节奏开关：目标 12 秒/题（对应 25 题 / 5 分钟）');
+ok(GROUPS[G.groupKey].name==='除法凑 24', '出题按所选规律：'+GROUPS[G.groupKey].name);
+ok(G.q.groups.indexOf('div')>=0, '题目确实属于所选组');
+const glast=G.q.steps[G.q.steps.length-1];
+ok(glast[1]==='÷'&&glast[3]===24, '本题解法确实是「除法凑 24」');
+ok(document.getElementById('hudLevel').textContent.indexOf('除法凑 24')>=0, '顶栏显示组名');
+for(const [x,op,y,r] of G.q.steps){
+  const a=G.cards.find(c=>c.v===x), b=G.cards.find(c=>c.id!==a.id&&c.v===y);
+  G.sel=[a.id,b.id];applyOp(op==='×'?'*':op==='÷'?'/':op);
+}
+ok(G.finished===true, '分组题可正常解出');
+ok(groupStat('div').seen===1&&groupStat('div').solved===1, '分组掌握度已记录（已练/做对）');
+ok(document.getElementById('reviewBox').innerHTML.indexOf('本组规律')>=0, '复盘强化本组规律');
+
+ui.group='mix';startGame();
+ok(ALL.some(q=>q.key===G.q.key), '混合复习从全量题库出题');
+ok(G.q.groups.indexOf(G.groupKey)>=0, '混合复习随机切换规律且合法：'+G.groupKey);
+S.groups.mul38={seen:5,solved:1,indep:1,times:[]};
+S.groups.mul46={seen:5,solved:5,indep:5,times:[]};
+ok(weakGroup()==='mul38', '弱组推荐命中正确率最低的组');
 
 console.log('\n结果：'+pass+' 通过 / '+fail+' 失败');
 if(fail) throw new Error('存在失败用例');
