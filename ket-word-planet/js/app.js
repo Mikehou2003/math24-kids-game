@@ -172,7 +172,7 @@
     return `
       <section class="hero">
         <h1>${KET_WORDS.length.toLocaleString()} 个 KET 单词，一起闯关！</h1>
-        <p>🔊 词库合并了 2,188 词 KET 2000 表 + 1,728 词剑桥 A2 Key 官方表。每个词、每个句子都是标准英式发音，先听、再跟读、然后玩游戏把它「拽」出来。</p>
+        <p>🔊 2,552 词来自 KET 2000 表 + 剑桥 A2 Key 官方表。<b>每个词都是一段 KET 口语实战对话</b>——考官怎么问、你用完整句怎么答，全部标准英式发音。先听问答、再开口跟读、最后玩游戏把它「拽」出来。</p>
         <button class="btn" data-action="start-game" data-game="daily">⭐ 开始今天的挑战</button>
         <div class="hero-emoji">🚀</div>
       </section>
@@ -264,12 +264,28 @@
         <button class="speak-big" data-say="${esc(w.w)}" data-kind="word" title="再听一次">🔊</button>
         <div class="btn-row" style="justify-content:center;margin-top:0">
           <button class="btn btn--soft btn--small" data-say="${esc(w.w)}" data-kind="spell">🔤 听拼读</button>
-          <button class="btn btn--soft btn--small" data-say="${esc(w.s)}" data-kind="sentence">📖 听例句</button>
+          <button class="btn btn--soft btn--small" data-say="${esc(w.q)}" data-kind="sentence">🎙️ 听考官提问</button>
+          <button class="btn btn--soft btn--small" data-say="${esc(w.s)}" data-kind="sentence">💬 听考生回答</button>
           <button class="btn btn--ghost btn--small" data-action="shadow">🗣️ 跟我读</button>
         </div>
 
-        <div class="study-sentence">${highlight(w.s, w.w)}</div>
-        <div class="muted">${esc(w.szh)}</div>
+        <div class="dialog-head">
+          <span class="part-tag">${esc(w.part)}</span>
+          <span class="scene-tag">🏷️ ${esc(w.scene)}</span>
+          <span class="dialog-src">KET 口语实战对话</span>
+        </div>
+        <div class="dialog">
+          <div class="bubble bubble--examiner">
+            <div class="bubble-who">🎙️ 考官 / 同伴</div>
+            <div class="bubble-text">${esc(w.q)}</div>
+          </div>
+          <div class="bubble bubble--candidate">
+            <div class="bubble-who">🧒 你（考生）</div>
+            <div class="bubble-text">${highlight(w.s, w.say || w.w)}</div>
+          </div>
+        </div>
+        <div class="muted" style="text-align:left;margin-top:8px">${esc(w.szh)}</div>
+        ${w.say && w.say !== w.w ? `<div class="say-note">💡 口语里说作 <b>${esc(w.say)}</b>（词表里写作 ${esc(w.w)}）</div>` : ""}
         ${extraRow(w)}
 
         <div class="shadow-box" id="shadowText" style="margin-top:16px">
@@ -316,6 +332,16 @@
            <div class="muted">点喇叭再听一遍 · 听到的是标准英式发音</div>
          </div>`
       : `<div class="q-stage">
+           ${q.prompt ? `<div class="dialog-head" style="margin:0 0 8px">
+             <span class="part-tag">${esc(q.part)}</span><span class="scene-tag">🏷️ ${esc(q.scene)}</span>
+           </div>
+           <div class="dialog" style="margin:0 0 10px">
+             <div class="bubble bubble--examiner bubble--compact">
+               <div class="bubble-who">🎙️ 考官 / 同伴</div>
+               <div class="bubble-text">${esc(q.prompt)}</div>
+             </div>
+           </div>
+           <div class="candidate-tag">🧒 你（考生）应该这样回答：</div>` : ""}
            <div class="sentence">${esc(q.gap).replace("______", "<mark>______</mark>")}</div>
            <div class="sentence-zh">${esc(q.gapZh)}</div>
            <button class="btn btn--soft btn--small" data-say="${esc(q.fullSentence)}" data-kind="sentence">🔊 听整句（提示）</button>
@@ -618,7 +644,8 @@
       if (state.topicFilter !== "all" && w.topic !== state.topicFilter) return false;
       if (!q) return true;
       return w.w.toLowerCase().includes(q) || w.zh.includes(q) ||
-             (w.topic && w.topic.includes(q)) || (w.col && w.col.toLowerCase().includes(q));
+             (w.topic && w.topic.includes(q)) || (w.col && w.col.toLowerCase().includes(q)) ||
+             (w.scene && w.scene.includes(q)) || (w.q && w.q.toLowerCase().includes(q));
     });
     const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     if (state.wordPage > pages) state.wordPage = pages;
@@ -629,7 +656,7 @@
         <div style="min-width:0">
           <div class="word-row-main">${esc(w.w)} <span class="word-tag">${esc(w.level)}</span>
             <span style="font-size:12px;color:var(--muted)">${esc(w.zh)}</span></div>
-          <div class="word-row-sub">${w.ipa ? esc(w.ipa) + " · " : ""}${esc(w.s)}</div>
+          <div class="word-row-sub">${w.ipa ? esc(w.ipa) + " · " : ""}<span class="word-part">${esc(w.part)} · ${esc(w.scene)}</span> ${esc(w.s)}</div>
         </div>
         <button class="mini-speak" data-say="${esc(w.w)}" data-kind="word" title="英式发音">🔊</button>
       </div>`).join("") || `<div class="muted" style="padding:20px">没有找到匹配的词，换个关键词试试 🔍</div>`;
@@ -768,9 +795,18 @@
         <table>
           <tr><th>方法</th><th>在游戏里负责什么</th><th>为什么对三年级有效</th></tr>
           <tr><td>③ 一类一类记<br>（分类）</td><td>首页 11 个「单词岛」+ 学习卡片 +「单词回家」</td><td>降低第一次接触的认知负荷。8-9 岁孩子一次面对 2,552 个陌生词会直接放弃，按主题岛成组出现，大脑能把新词挂到已有的生活经验上。</td></tr>
-          <tr><td>① KET 句子<br>（语境）</td><td>每个词配一句可填空的短句 +「句子填空」</td><td>孤立的词只有一个线索，句子给了第二、第三个线索（场景 + 搭配）。KET 考的本来就是「在句子里听懂、读懂」，用考试同款短句记，等于顺便练了听力与阅读。</td></tr>
-          <tr><td>② 游戏<br>（检索）</td><td>听音选词 / 字母拼拼 / 每日挑战</td><td>真正决定记不记得住的是「主动把词从脑子里拽出来」，而不是「又看了一遍」。游戏让重复变得不讨厌，孩子愿意做够次数。</td></tr>
+          <tr><td>① KET 口语句子<br>（语境）</td><td>每词一组「考官提问 → 考生回答」+「句子填空」</td><td>孤立的词只有一个线索。KET 口语考的就是「听到问题、当场说出完整句」，所以每个词都放进真实考场问答：Part 1 考官问答 / "Tell me something about …"，Part 2 五图讨论 "Do you like these …? Say why or why not."。孩子记住的是「这句话在考场上怎么说」，不是孤零零的词义。</td></tr>
+          <tr><td>② 游戏<br>（检索）</td><td>听音选词 / 字母拼拼 / 每日挑战</td><td>真正决定记不记得住的是「主动把词从脑子里拽出来」，而不是「又看了一遍」。句子填空题先给考官提问、再让孩子补回考生回答里的词，练的正是考场上的即时检索。</td></tr>
         </table>
+
+        <h3>KET 口语情景：每个词都是一段实战对话</h3>
+        <p>依据 Cambridge English《A2 Key for Schools Speaking test》官方题型（8–10 分钟、2 名考生 + 2 名考官）：<b>Part 1</b> 考官问日常生活、爱好、过去经历与未来计划，并有 "Tell me something about …" 长回答题；<b>Part 2</b> 两人围绕同一话题的五张图片讨论，考官问 "Do you like these …? Say why or why not."，再问最喜欢哪一个。官方评分明确要求<b>用完整句回答并给出理由</b>，不要只蹦单词。</p>
+        <ul>
+          <li>每个词都有 <code>q</code>（考官/同伴提问，官方问法）与 <code>s</code>（考生回答，含目标词、带理由），并标注 <code>part</code>（Part 1 / Part 2）和 <code>scene</code>（话题场景）。</li>
+          <li>学习卡用两个气泡把问答读出来，可分别点「🎙️ 听考官提问」「💬 听考生回答」「🗣️ 跟我读」；句子填空题先把提问摆在题面上，再挖掉回答里的词。</li>
+          <li>120 个精讲词保留手写真实情境句，按句式配「看图说话 / 课堂用语 / 考官问答」提问；缩写（a.m.）、感叹应答语（Guess what?）、短语动词（look after）都有专门模板，不会套出病句。</li>
+          <li>带括号或斜杠的词条（如 mobile (phone)）在口语里说作 <code>say</code> 字段；学习卡会提示「口语里说作 …」，挖空与高亮也按 <code>say</code> 定位。</li>
+        </ul>
 
         <h3>4 条关键设计</h3>
         <ul>
@@ -782,8 +818,8 @@
 
         <h3>建议的每天 10–15 分钟</h3>
         <ul>
-          <li>① 打开 1 个单词岛，看 6–8 张学习卡：自动发音 → 点「跟我读」→ 听例句；</li>
-          <li>② 玩「听音选词」或「句子填空」一局（8 题）；</li>
+          <li>① 打开 1 个单词岛，看 6–8 张学习卡：先听考官提问 → 听考生回答 → 点「🗣️ 跟我读」把回答大声说一遍；</li>
+          <li>② 玩「听音选词」或「句子填空」一局（8 题），句子填空会先给考官提问再让你补回答；</li>
           <li>③ 再玩一局「每日挑战」，它会自动把今天该复习的词混进来；</li>
           <li>④ 结束页把红色词点着再听一遍即可，不必额外抄写。</li>
         </ul>
@@ -796,8 +832,8 @@
         <ul>
           <li><b>分级：</b>A1 809 / A2 1,144 / A2+ 599。首页「🎚️ 难度」可锁定某一级，三年级建议先学 A1；切换后学习卡、游戏出题、词库都跟着变。</li>
           <li><b>元信息：</b>1,723 词带英式音标、499 词带常见搭配、252 词带官方示例，学习卡片上会显示；词库页支持按单词/中文/搭配搜索、按官方主题筛选、分页浏览。</li>
-          <li><b>两类例句，如实说明：</b>120 个精讲词是手写真实情境句；其余 2,400+ 词用「可填空的短载体句 + 中文词义线索」保证每词都能听音、跟读、做句子填空，同时把官方搭配/示例原文单独展示在学习卡上，不伪造中文翻译。</li>
-          <li><b>可复现：</b>原始两份 xlsx 经只读导出为 <code>data/source/*.json</code>，运行 <code>node scripts/build-words.mjs</code> 即重新生成 <code>data/words.js</code>；<code>node scripts/validate-data.mjs</code> 检查每个例句是否真的含目标词。</li>
+          <li><b>口语对话如何生成，如实说明：</b>120 个精讲词保留手写真实情境句并配考官提问；其余 2,400+ 词按词性与话题套用 KET 口语功能句型（I usually … / I'd like to … / I think it's … because … / Which one do you like best?），按 Part 1 / Part 2 与场景分类生成。这些是<b>为练习口语表达而设计的应试句型</b>，不是剑桥官方原句；官方搭配与示例原文以 <code>col</code> / <code>ex</code> 单独展示在学习卡上，不伪造中文翻译。</li>
+          <li><b>可复现：</b>原始两份 xlsx 经只读导出为 <code>data/source/*.json</code>，运行 <code>node scripts/build-words.mjs</code> 即重新生成 <code>data/words.js</code>；<code>node scripts/validate-data.mjs</code> 检查每个回答是否真的含目标词、提问是否泄题、Part 与场景是否齐全。</li>
         </ul>
       </div>`;
   }

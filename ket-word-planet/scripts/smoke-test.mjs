@@ -1,8 +1,9 @@
 /* 运行时冒烟测试：node scripts/smoke-test.mjs
  * -------------------------------------------------------------------------
  * 用一个最小 DOM 桩加载全部 5 个脚本，逐个渲染视图、模拟点击 / 输入 / 键盘，
- * 确认 2,552 词大词库下每个页面都能正常生成 HTML、游戏循环不抛异常、
- * 页面里不出现 undefined / NaN，且难度筛选、搜索、主题筛选、分页都可用。
+ * 确认 2,552 词大词库 + KET 口语情景对话下每个页面都能正常生成 HTML、
+ * 游戏循环不抛异常、页面里不出现 undefined / NaN，
+ * 且考官提问气泡、Part / 场景标签、难度筛选、搜索、主题筛选、分页都可用。
  * 不需要安装任何依赖，也不需要真实浏览器。
  * ------------------------------------------------------------------------- */
 import fs from "node:fs";
@@ -96,6 +97,8 @@ const { KET_CATEGORIES: cats, KET_WORDS: words } = (() => {
 const decode = s => String(s)
   .replace(/&amp;/g, "&").replace(/&quot;/g, '"')
   .replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const leakRe = say => new RegExp("(^|[^a-z])" + escRe(say) + "([^a-z]|$)", "i");
 
 const checks = [];
 function check(name, cond, extra) {
@@ -121,12 +124,22 @@ function renderIsClean(label) {
         (h.match(/.{0,60}(undefined|NaN).{0,60}/) || [""])[0]);
 }
 
-// 0. 词库规模（用户明确要求 2000+）
+// 0. 词库规模 + KET 口语对话字段
 check("词库 · 达到 2000+ 词", words.length >= 2000, words.length + " 词");
 check("词库 · 11 个主题岛", cats.length === 11, cats.length + " 个");
 check("词库 · 全部带难度分级", words.every(w => ["A1", "A2", "A2+"].includes(w.level)));
-check("词库 · 短语/标点词条例句仍含目标词",
-      words.every(w => !w.s || w.s.toLowerCase().includes(w.w.toLowerCase())));
+check("词库 · 短语/标点词条回答仍含 say",
+      words.every(w => !w.s || w.s.toLowerCase().includes(String(w.say || w.w).toLowerCase())));
+check("词库 · 全部词条有口语对话字段",
+      words.every(w => w.q && w.part && w.scene && w.say && w.s && w.szh));
+check("词库 · 考官提问零泄题",
+      words.every(w => !leakRe(w.say || w.w).test(w.q || "")));
+check("词库 · Part 1 与 Part 2 都覆盖",
+      words.some(w => w.part === "Part 1") && words.some(w => w.part === "Part 2"));
+check("词库 · 话题场景齐全", new Set(words.map(w => w.scene)).size >= 10);
+check("词库 · 场景问法来自官方题型",
+      words.some(w => /Tell me something about/.test(w.q)) &&
+      words.some(w => /Say why or why not/.test(w.q)));
 
 // 1. 首页
 renderIsClean("首页");
@@ -134,11 +147,18 @@ check("首页 · 含 11 个分类", (html().match(/class="cat-card"/g) || []).le
 check("首页 · 含 5 个游戏", (html().match(/class="game-card"/g) || []).length === 5);
 check("首页 · 显示 2,552 词", /2[,，]?552/.test(html()));
 check("首页 · 4 个难度筛选", (html().match(/data-action="level"/g) || []).length === 4);
+check("首页 · 说明口语实战对话", html().includes("KET 口语实战对话"));
 
-// 2. 学习卡片（用真实主题岛 id m3，而非旧版 food）
+// 2. 学习卡片（用真实主题岛 id m3）
 click("open-cat", { cat: "m3" }); renderIsClean("学习卡片");
 check("学习卡片 · 显示元信息行", html().includes('class="meta-row"'));
 check("学习卡片 · 含随机抽卡", html().includes('data-action="study-random"'));
+check("学习卡片 · 显示考官提问气泡", html().includes('class="bubble bubble--examiner"'));
+check("学习卡片 · 显示考生回答气泡", html().includes('class="bubble bubble--candidate"'));
+check("学习卡片 · 显示 Part 与话题标签",
+      html().includes('class="part-tag"') && html().includes('class="scene-tag"'));
+check("学习卡片 · 可分别听提问与回答",
+      html().includes("听考官提问") && html().includes("听考生回答"));
 click("study-next"); renderIsClean("学习卡片·下一张");
 click("study-prev"); renderIsClean("学习卡片·上一张");
 click("study-random"); renderIsClean("学习卡片·随机一个");
@@ -151,9 +171,13 @@ check("听音选词 · 4 个选项", (html().match(/class="opt"/g) || []).length
 click("opt", { i: "0" }); check("答题后显示反馈", els.fb.innerHTML.includes("feedback"));
 click("next"); renderIsClean("听音选词·下一题");
 
-// 4. 句子填空（大词库下必须仍能挖出空）
+// 4. 句子填空（大词库下必须仍能挖出空，且题面给考官提问）
 click("start-game", { game: "sentence" }); renderIsClean("句子填空");
 check("句子填空 · 出现挖空", html().includes("<mark>______</mark>"));
+check("句子填空 · 题面显示考官提问",
+      html().includes("bubble--examiner") && /Tell me|Do you|Which|What|How|Would/.test(html()));
+check("句子填空 · 标注口语环节与场景",
+      html().includes("part-tag") && html().includes("scene-tag"));
 
 // 5. 单词回家（从渲染结果里取真实分类 id，兼容短语词条）
 click("start-game", { game: "sort" }); renderIsClean("单词回家");
@@ -182,14 +206,17 @@ click("seg", { key: "rate", val: "0.72" }); renderIsClean("设置·改语速");
 click("seg", { key: "source", val: "browser" }); renderIsClean("设置·改音源");
 click("help"); renderIsClean("玩法说明");
 check("玩法说明 · 写明 2,552 词来源", html().includes("2,552") && html().includes("KET 2000"));
+check("玩法说明 · 写明口语题型依据",
+      html().includes("A2 Key for Schools Speaking") && html().includes("Part 2"));
 
-// 9. 词库页（大词库支撑：搜索 / 主题 / 分页 / 难度）
+// 9. 词库页（大词库支撑：搜索 / 主题 / 分页 / 难度 / 口语环节标签）
 click("words"); renderIsClean("全部词库");
 check("词库 · 有搜索框", html().includes('id="wordSearch"'));
 check("词库 · 有官方主题下拉", html().includes('id="topicSelect"'));
 check("词库 · 有分页器", html().includes('class="pager"'));
 check("词库 · 每页 ≤ 40 行", (html().match(/class="word-row"/g) || []).length <= 40);
 check("词库 · 显示总词数", /2[,，]?552/.test(html()));
+check("词库 · 每行标注口语环节与场景", html().includes('class="word-part"'));
 
 if (listeners.input) {
   els.wordSearch.value = "apple";
@@ -219,4 +246,4 @@ if (listeners.keydown) {
 const failed = checks.filter(c => !c.ok);
 console.log(`\n共 ${checks.length} 项检查，失败 ${failed.length} 项。`);
 if (failed.length) process.exit(1);
-console.log("✅ 冒烟测试通过：所有视图与游戏循环、难度筛选、搜索、分页均可正常运行。");
+console.log("✅ 冒烟测试通过：所有视图与游戏循环、口语对话气泡、难度筛选、搜索、分页均可正常运行。");

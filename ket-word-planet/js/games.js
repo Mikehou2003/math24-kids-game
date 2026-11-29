@@ -18,6 +18,14 @@ const Games = (() => {
 
   /** 大小写不敏感的「字面」查找：短语 / 含标点重音的词条也能安全替换 */
   function findIn(text, needle) {
+    if (!needle) return null;
+    // 纯字母/数字词条先按「整词」找：避免 "a" 命中 about、"at" 命中 that、"in" 命中 interesting
+    if (/^[a-z0-9]+$/i.test(needle)) {
+      const re = new RegExp("\\b" + needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i");
+      const m = re.exec(text);
+      if (m) return { start: m.index, end: m.index + needle.length };
+    }
+    // 短语 / 含标点、重音字符的词条仍用字面查找
     const i = text.toLowerCase().indexOf(needle.toLowerCase());
     return i < 0 ? null : { start: i, end: i + needle.length };
   }
@@ -51,10 +59,13 @@ const Games = (() => {
     return picked.slice(0, n);
   }
 
-  /** 生成一道选择题：type = "listen" | "sentence" */
+  /** 生成一道选择题：type = "listen" | "sentence"
+   *  say = 词条在口语句子里的实际形式（带括号/斜杠的词条会不同），挖空与高亮都用它。 */
   function mcq(word, type, all) {
     const opts = shuffle([word].concat(distractors(word, all, 3)));
     const answer = opts.findIndex(x => x.w === word.w);
+    const say = word.say || word.w;
+    const scene = { prompt: word.q, part: word.part, scene: word.scene, say };
 
     if (type === "listen") {
       return {
@@ -63,19 +74,21 @@ const Games = (() => {
         tip: "点大喇叭可以再听一遍，也可以按键盘 1 / 2 / 3 / 4",
         options: opts.map(o => ({ emoji: o.emoji, main: o.w, sub: "" })),
         autoSpeak: word.w,
-        fullSentence: word.s
+        fullSentence: word.s,
+        ...scene
       };
     }
 
     return {
       type: "sentence", word, answer,
-      title: "📖 读小句子，把缺的词补回去",
-      tip: "点 🔊 可以听整句的英式朗读 · 中文提示里藏着词义线索",
-      gap: gap(word.s, word.w),
+      title: "📖 KET 口语 · 补全考生的回答",
+      tip: "先看考官怎么问，再把考生回答里缺的那个词补回去 · 点 🔊 可听整句英式朗读",
+      gap: gap(word.s, say),
       gapZh: word.szh,
       options: opts.map(o => ({ emoji: "", main: o.w, sub: o.zh })),
       autoSpeak: null,
-      fullSentence: word.s
+      fullSentence: word.s,
+      ...scene
     };
   }
 
