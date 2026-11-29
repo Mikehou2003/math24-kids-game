@@ -1,0 +1,808 @@
+/* =========================================================================
+ * KET 单词星球 · 主程序（视图路由 / 交互 / 游戏循环）
+ * 无框架、无构建、无第三方依赖，双击 index.html 即可运行。
+ * ========================================================================= */
+
+(() => {
+  "use strict";
+
+  const appEl = document.getElementById("app");
+  const toastEl = document.getElementById("toast");
+  const sparksEl = document.getElementById("sparks");
+
+  // Speech 模块内部会用到 App.toast，先挂到全局
+  window.App = { toast: showToast };
+
+  const esc = s => String(s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+  const GAMES = [
+    { id: "listen",   emoji: "🎧", name: "听音选词", desc: "听伦敦音，从 4 个词里找出它",        color: "#4A7DFF", n: 8,  types: ["listen"] },
+    { id: "sentence", emoji: "📖", name: "句子填空", desc: "在 KET 小句子里补回缺的词",          color: "#22B487", n: 8,  types: ["sentence"] },
+    { id: "sort",     emoji: "🏠", name: "单词回家", desc: "把 6 个词送回同类的小岛",            color: "#EF9B2F", n: 6,  types: ["sort"] },
+    { id: "spell",    emoji: "🔤", name: "字母拼拼", desc: "听发音，把打乱的字母排成单词",       color: "#8B72DF", n: 6,  types: ["spell"] },
+    { id: "daily",    emoji: "⭐", name: "每日挑战", desc: "听音 + 例句混合，按遗忘曲线出题",    color: "#E4665C", n: 10, types: ["listen", "sentence"] }
+  ];
+
+  const state = {
+    view: "home", cat: null, studyIdx: 0, filter: "all",
+    gameId: null, questions: [], qi: 0, answered: false, nextTimer: null,
+    roundTotal: 0, roundCorrect: 0, roundStars: 0, wrongWords: [],
+    sort: null, spell: null, spellList: [], spellIdx: 0,
+    shadowTimers: []
+  };
+
+  /* --------------------------------------------------------------------- */
+  /* 小工具                                                                */
+  /* --------------------------------------------------------------------- */
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("toast--show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("toast--show"), 2000);
+  }
+
+  function sparks(n) {
+    n = n || 10;
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement("span");
+      el.className = "spark";
+      el.textContent = ["⭐", "✨", "🌟", "🎉"][i % 4];
+      el.style.left = (20 + Math.random() * 60) + "%";
+      el.style.top = (35 + Math.random() * 35) + "%";
+      el.style.animationDelay = (Math.random() * 0.25) + "s";
+      sparksEl.appendChild(el);
+      setTimeout(() => el.remove(), 1400);
+    }
+  }
+
+  function clearTimers() {
+    clearTimeout(state.nextTimer);
+    state.shadowTimers.forEach(clearTimeout);
+    state.shadowTimers = [];
+  }
+
+  function highlight(sentence, word) {
+    const re = new RegExp("\\b(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")\\b", "i");
+    return esc(sentence).replace(re, "<b>$1</b>");
+  }
+
+  function catOf(id) { return KET_CATEGORIES.find(c => c.id === id) || KET_CATEGORIES[0]; }
+  function wordOf(w) { return KET_WORDS.find(x => x.w === w); }
+
+  /* --------------------------------------------------------------------- */
+  /* 通用骨架                                                              */
+  /* --------------------------------------------------------------------- */
+  function topbar() {
+    const st = Store.stats(KET_WORDS);
+    return `
+    <header class="topbar"><div class="topbar-inner">
+      <div class="brand" data-action="home">
+        <span class="brand-logo">🌍</span>
+        <span><span class="brand-name">KET 单词星球</span><br><span class="brand-sub">标准英式发音 · Cambridge A2 Key</span></span>
+      </div>
+      <div class="top-actions">
+        <span class="pill">⭐ ${st.stars}</span>
+        <span class="pill">🔥 ${st.streak} 天</span>
+        <button class="icon-btn" data-action="settings" title="发音设置">⚙️</button>
+      </div>
+    </div></header>`;
+  }
+
+  function render() {
+    clearTimers();
+    const views = {
+      home: viewHome, study: viewStudy, mcq: viewMCQ, sort: viewSort,
+      spell: viewSpell, result: viewResult, settings: viewSettings,
+      help: viewHelp, words: viewWords
+    };
+    appEl.innerHTML = topbar() + `<main class="wrap">${(views[state.view] || viewHome)()}</main>`;
+    window.scrollTo(0, 0);
+    afterRender();
+  }
+
+  function afterRender() {
+    if (state.view === "mcq") {
+      const q = state.questions[state.qi];
+      if (q && q.autoSpeak && !state.answered) {
+        setTimeout(() => Speech.speak(q.autoSpeak, { word: true }), 420);
+      }
+    }
+    if (state.view === "study") {
+      const w = currentStudyWord();
+      Store.markSeen(w.w);
+      setTimeout(() => Speech.speak(w.w, { word: true }), 420);
+    }
+    if (state.view === "settings") Speech.refresh();
+  }
+
+  function goHome() { state.view = "home"; render(); }
+
+  /* --------------------------------------------------------------------- */
+  /* 首页                                                                  */
+  /* --------------------------------------------------------------------- */
+  function viewHome() {
+    const st = Store.stats(KET_WORDS);
+    const cats = KET_CATEGORIES.map(c => {
+      const pct = Store.mastery(c.id, KET_WORDS);
+      const count = KET_WORDS.filter(w => w.cat === c.id).length;
+      return `
+      <div class="cat-card" data-action="open-cat" data-cat="${c.id}">
+        <span class="cat-count">${count} 词</span>
+        <div class="cat-emoji">${c.emoji}</div>
+        <div class="cat-name">${c.name}</div>
+        <div class="cat-en">${c.en}</div>
+        <div class="cat-bar"><div class="cat-bar-fill" style="width:${pct}%;background:${c.color}"></div></div>
+      </div>`;
+    }).join("");
+
+    const games = GAMES.map(g => `
+      <button class="game-card" data-action="start-game" data-game="${g.id}" style="border-color:${g.color}22">
+        <div class="game-emoji">${g.emoji}</div>
+        <div class="game-name">${g.name}</div>
+        <div class="game-desc">${g.desc}</div>
+        <span class="game-go" style="color:${g.color}">开始玩 →</span>
+      </button>`).join("");
+
+    return `
+      <section class="hero">
+        <h1>今天也来星球上记单词吧！</h1>
+        <p>🔊 每个单词、每个例句都是标准英式发音。先听、再跟读、然后玩游戏把它「拽」出来 —— 这样才真的记得住。</p>
+        <button class="btn" data-action="start-game" data-game="daily">⭐ 开始今天的挑战</button>
+        <div class="hero-emoji">🚀</div>
+      </section>
+
+      <div class="stat-row">
+        <div class="stat"><div class="stat-num">${st.learned}</div><div class="stat-label">已学单词</div></div>
+        <div class="stat"><div class="stat-num">${st.due}</div><div class="stat-label">今天该复习</div></div>
+        <div class="stat"><div class="stat-num">${st.mastered}</div><div class="stat-label">已经记牢</div></div>
+        <div class="stat"><div class="stat-num">${KET_WORDS.length}</div><div class="stat-label">词库总量</div></div>
+      </div>
+
+      <div class="section-head">
+        <h2 class="section-title">🏝️ 第一步 · 按类认识新朋友</h2>
+        <span class="section-sub">同类词一起出现，孩子不必一次面对 120 个陌生词</span>
+        <span class="section-link" data-action="words">查看全部词库 →</span>
+      </div>
+      <div class="cat-grid">${cats}</div>
+
+      <div class="section-head">
+        <h2 class="section-title">🎮 第二步 · 玩游戏把它想起来</h2>
+        <span class="section-sub">打乱分类出题，练的是「从脑子里找词」，不是「看着词表读」</span>
+        <span class="section-link" data-action="help">玩法与原理 →</span>
+      </div>
+      <div class="game-grid">${games}</div>
+
+      <div class="footer">
+        建议每天 10–15 分钟：先看 1 个岛的学习卡 → 跟读 → 再玩 2 个小游戏。<br>
+        进度只保存在这台设备的浏览器里 · 词库可在 <code>data/words.js</code> 自由扩充
+      </div>`;
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 学习卡片                                                              */
+  /* --------------------------------------------------------------------- */
+  function currentStudyWord() {
+    const list = KET_WORDS.filter(w => w.cat === state.cat);
+    return list[((state.studyIdx % list.length) + list.length) % list.length];
+  }
+
+  function viewStudy() {
+    const c = catOf(state.cat);
+    const list = KET_WORDS.filter(w => w.cat === state.cat);
+    const idx = ((state.studyIdx % list.length) + list.length) % list.length;
+    const w = list[idx];
+    const pct = Math.round(((idx + 1) / list.length) * 100);
+
+    return `
+      <div class="section-head" style="margin-top:22px">
+        <h2 class="section-title">${c.emoji} ${c.name} · 学习卡片</h2>
+        <span class="section-sub">第 ${idx + 1} / ${list.length} 张 · 每张都会自动读一遍</span>
+        <span class="section-link" data-action="home">← 回首页</span>
+      </div>
+      <div class="progress"><div class="progress-fill" style="width:${pct}%"></div></div>
+
+      <div class="card study-card">
+        <div class="study-emoji">${w.emoji}</div>
+        <div class="study-word">${esc(w.w)}</div>
+        <div class="study-zh">${esc(w.zh)}</div>
+        <button class="speak-big" data-say="${esc(w.w)}" data-kind="word" title="再听一次">🔊</button>
+        <div class="btn-row" style="justify-content:center;margin-top:0">
+          <button class="btn btn--soft btn--small" data-say="${esc(w.w)}" data-kind="spell">🔤 听拼读</button>
+          <button class="btn btn--soft btn--small" data-say="${esc(w.s)}" data-kind="sentence">📖 听例句</button>
+          <button class="btn btn--ghost btn--small" data-action="shadow">🗣️ 跟我读</button>
+        </div>
+
+        <div class="study-sentence">${highlight(w.s, w.w)}</div>
+        <div class="muted">${esc(w.szh)}</div>
+
+        <div class="shadow-box" id="shadowText" style="margin-top:16px">
+          🗣️ 跟读三步：听一遍 → 自己大声读一遍 → 再听一遍比一比。开口说过 的词，比只看过的词记得牢得多。
+        </div>
+
+        <div class="study-nav">
+          <button class="btn btn--ghost" data-action="study-prev">← 上一个</button>
+          <button class="btn btn--primary" data-action="study-next">认识了，下一个 →</button>
+        </div>
+        <div class="btn-row" style="justify-content:center">
+          <button class="btn btn--soft btn--small" data-action="start-game" data-game="listen">🎧 去玩听音选词</button>
+        </div>
+      </div>`;
+  }
+
+  function shadowRead() {
+    const w = currentStudyWord();
+    const el = document.getElementById("shadowText");
+    if (!el) return;
+    state.shadowTimers.forEach(clearTimeout);
+    state.shadowTimers = [];
+    const set = (ms, txt, speak) => state.shadowTimers.push(setTimeout(() => {
+      el.textContent = txt;
+      if (speak) Speech.speak(w.w, { word: true });
+    }, ms));
+    set(0,    "🎧 第 1 步：认真听 " + w.w, true);
+    set(1700, "🗣️ 第 2 步：该你啦！大声读 3 遍 " + w.w, false);
+    set(5000, "🎧 第 3 步：再听一遍，比一比像不像", true);
+    set(7000, "👏 真棒！开口读过的词会记得更久。点「下一个」继续吧。", false);
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 选择题（听音选词 / 句子填空 / 每日挑战）                               */
+  /* --------------------------------------------------------------------- */
+  function viewMCQ() {
+    const q = state.questions[state.qi];
+    const g = GAMES.find(x => x.id === state.gameId) || GAMES[0];
+    const pct = Math.round((state.qi / state.questions.length) * 100);
+    const stage = q.type === "listen"
+      ? `<div class="q-stage">
+           <button class="speak-big" data-say="${esc(q.word.w)}" data-kind="word">🔊</button>
+           <div class="muted">点喇叭再听一遍 · 听到的是标准英式发音</div>
+         </div>`
+      : `<div class="q-stage">
+           <div class="sentence">${esc(q.gap).replace("______", "<mark>______</mark>")}</div>
+           <div class="sentence-zh">${esc(q.gapZh)}</div>
+           <button class="btn btn--soft btn--small" data-say="${esc(q.fullSentence)}" data-kind="sentence">🔊 听整句（提示）</button>
+         </div>`;
+
+    const opts = q.options.map((o, i) => `
+      <button class="opt" data-action="opt" data-i="${i}">
+        <span class="opt-num">${i + 1}</span>
+        ${o.emoji ? `<div class="opt-emoji">${o.emoji}</div>` : ""}
+        <div class="opt-main">${esc(o.main)}</div>
+        ${o.sub ? `<div class="opt-sub">${esc(o.sub)}</div>` : ""}
+      </button>`).join("");
+
+    return `
+      <div class="section-head" style="margin-top:22px">
+        <h2 class="section-title">${g.emoji} ${g.name}</h2>
+        <span class="section-sub">第 ${state.qi + 1} / ${state.questions.length} 题</span>
+        <span class="section-link" data-action="home">← 退出</span>
+      </div>
+      <div class="progress"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="q-panel">
+        <div class="q-title">${q.title}</div>
+        <div class="q-tip">${q.tip}</div>
+        ${stage}
+        <div class="options">${opts}</div>
+        <div id="fb"></div>
+      </div>`;
+  }
+
+  function answer(i) {
+    if (state.answered) return;
+    state.answered = true;
+    const q = state.questions[state.qi];
+    const ok = i === q.answer;
+
+    Store.record(q.word.w, ok);
+    if (ok) {
+      state.roundCorrect++; state.roundStars++; Store.addStars(1); sparks();
+    } else {
+      addWrong(q.word);
+    }
+
+    document.querySelectorAll(".opt").forEach((el, idx) => {
+      if (idx === q.answer) el.classList.add("opt--correct");
+      else if (idx === i) el.classList.add("opt--wrong");
+      else el.classList.add("opt--dim");
+    });
+
+    const fb = document.getElementById("fb");
+    fb.innerHTML = `
+      <div class="feedback ${ok ? "feedback--ok" : "feedback--no"}">
+        <span>${ok
+          ? `🎉 太棒了！+1 ⭐ &nbsp; ${esc(q.word.w)} · ${esc(q.word.zh)}`
+          : `💡 记住它：<u>${esc(q.word.w)}</u> · ${esc(q.word.zh)}　<span class="muted">这个词马上还会再出现一次</span>`}</span>
+        <button class="btn btn--ghost btn--small" style="margin-left:auto" data-action="next">下一题 →</button>
+      </div>`;
+
+    // 无论对错都再听一遍词 + 例句：让「正确的声音」最后留在大脑里
+    Speech.speakSequence([
+      { text: q.word.w, word: true },
+      { text: q.fullSentence, word: false }
+    ]);
+    state.nextTimer = setTimeout(nextQuestion, 2800);
+  }
+
+  function nextQuestion() {
+    clearTimeout(state.nextTimer);
+    if (state.qi + 1 >= state.questions.length) { showResult(); return; }
+    state.qi++; state.answered = false; render();
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 单词回家（分类）                                                      */
+  /* --------------------------------------------------------------------- */
+  function viewSort() {
+    const s = state.sort;
+    const baskets = s.cats.map(c => `
+      <div class="basket" data-action="basket" data-cat="${c.id}">
+        <div class="basket-emoji">${c.emoji}</div>
+        <div class="basket-name">${c.name}</div>
+        <div class="basket-count">已收 ${countPlaced(c.id)} / 2</div>
+      </div>`).join("");
+
+    const chips = s.remaining.map(w => `
+      <button class="word-chip ${s.chosenWord && s.chosenWord.w === w.w ? "word-chip--chosen" : ""}"
+              data-action="word-chip" data-w="${esc(w.w)}">
+        ${w.emoji} ${esc(w.w)}
+      </button>`).join("") || `<div class="muted" style="padding:10px">全部送回家啦！🎉</div>`;
+
+    return `
+      <div class="section-head" style="margin-top:22px">
+        <h2 class="section-title">🏠 单词回家</h2>
+        <span class="section-sub">已送 ${s.placed} / ${s.words.length} 个 · 点单词就能听发音</span>
+        <span class="section-link" data-action="home">← 退出</span>
+      </div>
+      <div class="progress"><div class="progress-fill" style="width:${Math.round(s.placed / s.words.length * 100)}%"></div></div>
+      <div class="q-panel" id="sortBox">
+        <div class="q-title">先点一个单词，再点它属于的小岛</div>
+        <div class="q-tip">同类词一起认，记得快 —— 但游戏里会打乱顺序，逼你真的想起来</div>
+        <div class="baskets">${baskets}</div>
+        <div class="word-pool">${chips}</div>
+        <div id="fb"></div>
+      </div>`;
+  }
+
+  function countPlaced(catId) {
+    return state.sort.words.filter(w => w.cat === catId && state.sort.remaining.indexOf(w) < 0).length;
+  }
+
+  function sortSelect(w) {
+    state.sort.chosenWord = w;
+    Speech.speak(w.w, { word: true });
+    document.querySelectorAll(".word-chip").forEach(el =>
+      el.classList.toggle("word-chip--chosen", el.dataset.w === w.w));
+  }
+
+  function sortPlace(catId) {
+    const s = state.sort;
+    if (!s.chosenWord) { showToast("先点一个单词，再点小岛哦 🙂"); return; }
+    const w = s.chosenWord;
+    const ok = w.cat === catId;
+    Store.record(w.w, ok);
+
+    if (ok) {
+      s.tries = s.tries || {};
+      const firstTry = !s.tries[w.w];
+      s.remaining = s.remaining.filter(x => x.w !== w.w);
+      s.placed++;
+      s.chosenWord = null;
+      state.roundCorrect++;
+      if (firstTry) { state.roundStars++; Store.addStars(1); sparks(8); }
+      showToast(`✅ ${w.w} 回到 ${catOf(catId).name}！`);
+      Speech.speak(w.w, { word: true });
+      render();
+      if (s.remaining.length === 0) state.nextTimer = setTimeout(showResult, 800);
+    } else {
+      s.tries = s.tries || {};
+      s.tries[w.w] = (s.tries[w.w] || 0) + 1;
+      if (s.tries[w.w] === 1) addWrong(w);
+      const box = document.getElementById("sortBox");
+      box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+      showToast(`🤔 ${w.w} 不是这一家，再想想～`);
+      Speech.speak(w.w, { word: true });
+    }
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 字母拼拼                                                              */
+  /* --------------------------------------------------------------------- */
+  function setupSpell() {
+    const w = state.spellList[state.spellIdx];
+    state.spell = { word: w, tiles: Games.tiles(w.w), picked: [], tries: 0, locked: false };
+    setTimeout(() => Speech.speak(w.w, { word: true }), 380);
+  }
+
+  function viewSpell() {
+    const sp = state.spell;
+    const w = sp.word;
+    const slots = w.w.split("").map((_, i) => {
+      const p = sp.picked[i];
+      return `<div class="slot ${p ? "slot--filled" : ""}" data-action="slot" data-i="${i}">${p ? esc(p.ch) : ""}</div>`;
+    }).join("");
+    const tiles = sp.tiles.map(t =>
+      `<button class="tile ${t.used ? "tile--used" : ""}" data-action="tile" data-id="${t.id}">${esc(t.ch)}</button>`
+    ).join("");
+
+    return `
+      <div class="section-head" style="margin-top:22px">
+        <h2 class="section-title">🔤 字母拼拼</h2>
+        <span class="section-sub">第 ${state.spellIdx + 1} / ${state.spellList.length} 个 · 听发音，把字母排好</span>
+        <span class="section-link" data-action="home">← 退出</span>
+      </div>
+      <div class="progress"><div class="progress-fill" style="width:${Math.round(state.spellIdx / state.spellList.length * 100)}%"></div></div>
+      <div class="q-panel" id="spellBox">
+        <div class="q-stage">
+          <div class="play-emoji">${w.emoji}</div>
+          <div class="play-zh">${esc(w.zh)}</div>
+          <button class="speak-big" data-say="${esc(w.w)}" data-kind="word">🔊</button>
+        </div>
+        <div class="spell-slots">${slots}</div>
+        <div class="tile-pool">${tiles}</div>
+        <div class="btn-row" style="justify-content:center">
+          <button class="btn btn--soft btn--small" data-say="${esc(w.w)}" data-kind="spell">🔤 听逐字母拼读</button>
+          <button class="btn btn--primary" data-action="spell-check">检查 ✓</button>
+        </div>
+        <div id="fb"></div>
+      </div>`;
+  }
+
+  function spellPick(id) {
+    if (state.spell.locked) return;
+    const t = state.spell.tiles.find(x => x.id === Number(id));
+    if (!t || t.used) return;
+    t.used = true;
+    state.spell.picked.push({ ch: t.ch, id: t.id });
+    render();
+  }
+
+  function spellRemove(i) {
+    if (state.spell.locked) return;
+    const p = state.spell.picked[i];
+    if (!p) return;
+    const t = state.spell.tiles.find(x => x.id === p.id);
+    if (t) t.used = false;
+    state.spell.picked.splice(i, 1);
+    render();
+  }
+
+  function spellCheck() {
+    const sp = state.spell;
+    if (sp.locked) return;
+    const guess = sp.picked.map(p => p.ch).join("");
+    if (!guess) { showToast("先点下面的字母排一排～"); return; }
+    const box = document.getElementById("spellBox");
+
+    if (guess === sp.word.w) {
+      sp.locked = true;
+      Store.record(sp.word.w, true);
+      state.roundCorrect++;
+      if (sp.tries === 0) { state.roundStars++; Store.addStars(1); sparks(); }
+      Speech.spell(sp.word.w);   // 词 → 逐字母 → 词，把拼写和声音绑在一起
+      document.getElementById("fb").innerHTML =
+        `<div class="feedback feedback--ok">🎉 拼对啦！${esc(sp.word.w)} · ${esc(sp.word.zh)}　+1 ⭐</div>`;
+      state.nextTimer = setTimeout(() => {
+        if (state.spellIdx + 1 >= state.spellList.length) { showResult(); return; }
+        state.spellIdx++; setupSpell(); render();
+      }, 2200);
+    } else {
+      sp.tries++;
+      if (sp.tries === 1) addWrong(sp.word);
+      box.classList.remove("shake"); void box.offsetWidth; box.classList.add("shake");
+      showToast("还差一点点，再听一次 🔊");
+      Speech.speak(sp.word.w, { word: true });
+      sp.picked = [];
+      sp.tiles.forEach(t => t.used = false);
+      setTimeout(render, 450);
+    }
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 结果页                                                                */
+  /* --------------------------------------------------------------------- */
+  function addWrong(w) {
+    if (!state.wrongWords.some(x => x.w === w.w)) state.wrongWords.push(w);
+  }
+
+  function showResult() {
+    clearTimers();
+    state.view = "result";
+    render();
+    sparks(16);
+  }
+
+  function viewResult() {
+    const g = GAMES.find(x => x.id === state.gameId) || GAMES[0];
+    const pct = Math.round(state.roundStars / Math.max(1, state.roundTotal) * 100);
+    const emoji = pct >= 90 ? "🏆" : pct >= 60 ? "🎉" : "🌱";
+    const line = pct >= 90 ? "太厉害了，几乎一次全对！"
+               : pct >= 60 ? "很棒！错过的词明天还会来陪你练～"
+               : "刚开始都这样，多听几遍就熟啦 💪";
+    const review = state.wrongWords.length
+      ? `<div class="card-title" style="margin-top:18px">🔁 这几个再听一遍</div>
+         <div class="muted">点一下就能听英式发音，它们已被排进最近的复习</div>
+         <div class="review-list">${state.wrongWords.map(w =>
+           `<span class="review-item" data-say="${esc(w.w)}" data-kind="word" style="cursor:pointer">${w.emoji} ${esc(w.w)} 🔊</span>`).join("")}</div>`
+      : `<div class="info-box" style="margin-top:18px">✨ 全部一次答对，没有需要补的词！</div>`;
+
+    return `
+      <div class="card" style="margin-top:22px">
+        <div class="result-emoji">${emoji}</div>
+        <div class="result-stars">+ ${state.roundStars} ⭐</div>
+        <div style="text-align:center;font-weight:800;color:var(--ink2)">${line}</div>
+        <div class="stat-row" style="margin-top:18px">
+          <div class="stat"><div class="stat-num">${state.roundStars}/${state.roundTotal}</div><div class="stat-label">一次答对</div></div>
+          <div class="stat"><div class="stat-num">${pct}%</div><div class="stat-label">本轮表现</div></div>
+          <div class="stat"><div class="stat-num">${Store.stats(KET_WORDS).stars}</div><div class="stat-label">累计星星</div></div>
+          <div class="stat"><div class="stat-num">${Store.stats(KET_WORDS).due}</div><div class="stat-label">待复习词</div></div>
+        </div>
+        ${review}
+        <div class="btn-row" style="justify-content:center;margin-top:22px">
+          <button class="btn btn--primary" data-action="again">🔄 再玩一次</button>
+          <button class="btn btn--blue" data-action="start-game" data-game="daily">⭐ 每日挑战</button>
+          <button class="btn btn--ghost" data-action="home">🏠 回首页</button>
+        </div>
+      </div>`;
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 词库                                                                  */
+  /* --------------------------------------------------------------------- */
+  function viewWords() {
+    const chips = [{ id: "all", name: "全部", emoji: "📚" }].concat(KET_CATEGORIES)
+      .map(c => `<button class="filter-chip ${state.filter === c.id ? "filter-chip--on" : ""}"
+                  data-action="filter" data-cat="${c.id}">${c.emoji} ${c.name}</button>`).join("");
+    const list = KET_WORDS.filter(w => state.filter === "all" || w.cat === state.filter);
+    const rows = list.map(w => `
+      <div class="word-row">
+        <span class="word-row-emoji">${w.emoji}</span>
+        <div style="min-width:0">
+          <div class="word-row-main">${esc(w.w)} <span style="font-size:12px;color:var(--muted)">${esc(w.zh)}</span></div>
+          <div class="word-row-sub">${esc(w.s)}</div>
+        </div>
+        <button class="mini-speak" data-say="${esc(w.w)}" data-kind="word" title="英式发音">🔊</button>
+      </div>`).join("");
+
+    return `
+      <div class="section-head" style="margin-top:22px">
+        <h2 class="section-title">📚 全部词库</h2>
+        <span class="section-sub">共 ${KET_WORDS.length} 词 · 点 🔊 听英式发音 · 例句为 KET 难度</span>
+        <span class="section-link" data-action="home">← 回首页</span>
+      </div>
+      <div class="words-toolbar">${chips}</div>
+      <div class="word-list">${rows}</div>`;
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 设置                                                                  */
+  /* --------------------------------------------------------------------- */
+  function seg(key, options, current) {
+    return `<div class="seg">${options.map(o => `
+      <button class="seg-btn ${String(current) === String(o.v) ? "seg-btn--on" : ""}"
+              data-action="seg" data-key="${key}" data-val="${o.v}">${o.t}</button>`).join("")}</div>`;
+  }
+
+  function viewSettings() {
+    const info = Speech.info();
+    const voiceOk = info.voiceName;
+    const voiceHtml = voiceOk
+      ? `<div class="info-box">
+           ✅ <b>已启用英式语音</b><br>
+           语音名称：${esc(info.voiceName)}<br>
+           语言标记：<code>${esc(info.voiceLang)}</code> · 检测到 ${info.ukCount} 个 en-GB 语音<br>
+           所有单词与例句都会用这个声音朗读（lang 强制 en-GB）。
+         </div>`
+      : `<div class="warn-box">
+           ⚠️ <b>这台设备还没检测到英式（en-GB）语音</b><br>
+           现在单词会自动改用有道英式词典真人录音（英音），句子只能用系统默认声音。<br>
+           想要全程标准伦敦音，请按下面装一个英式语音包（Windows 11，约 1 分钟）：<br>
+           ① 设置 → 时间和语言 → 语言和区域 → 添加语言，选 <b>English (United Kingdom)</b>；<br>
+           ② 进入该语言 → 语言选项 → 下载「语音」，会得到 Sonia / Libby / Ryan 自然语音；<br>
+           ③ 用 <b>Chrome 或 Edge</b> 重新打开本页，回到这里看是否显示 ✅；<br>
+           macOS：系统设置 → 辅助功能 → 朗读内容 → 系统声音 → 管理声音，勾选 <b>Daniel / Serena (en-GB)</b>。
+         </div>`;
+
+    return `
+      <div class="section-head" style="margin-top:22px">
+        <h2 class="section-title">⚙️ 发音与学习设置</h2>
+        <span class="section-sub">标准伦敦音（RP / en-GB）是这个游戏的硬要求</span>
+        <span class="section-link" data-action="home">← 回首页</span>
+      </div>
+
+      <div class="card">
+        <div class="settings-row">
+          <span class="settings-label">发音来源</span>
+          ${seg("source", [
+            { v: "auto",    t: "自动（推荐）" },
+            { v: "browser", t: "浏览器英式语音" },
+            { v: "youdao",  t: "英式词典真人录音" }
+          ], Store.setting("source"))}
+          <div class="settings-note">自动 = 有 en-GB 语音就用系统自然语音；没有时单词改走英式词典录音（需联网）。</div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">朗读语速</span>
+          ${seg("rate", [
+            { v: "0.72", t: "🐢 慢" },
+            { v: "0.85", t: "🙂 正常（推荐）" },
+            { v: "1",    t: "🐇 快" }
+          ], String(Store.setting("rate")))}
+          <div class="settings-note">三年级建议用「慢 / 正常」，听清每个音节再跟读。</div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">每日新词</span>
+          ${seg("dailyNew", [
+            { v: "4", t: "4 个（轻松）" },
+            { v: "6", t: "6 个（推荐）" },
+            { v: "8", t: "8 个（进阶）" }
+          ], String(Store.setting("dailyNew")))}
+          <div class="settings-note">每轮游戏会混入这么多没学过的新词，其余是到期该复习的旧词。</div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">试听一下</span>
+          <button class="btn btn--soft btn--small" data-say="Hello! I live in London. This is British English." data-kind="sentence">🔊 播放英式试听句</button>
+          <button class="btn btn--soft btn--small" data-say="apple" data-kind="word">🔊 听单词 apple</button>
+        </div>
+      </div>
+
+      <div class="card">${voiceHtml}</div>
+
+      <div class="card">
+        <div class="card-title">🧹 学习进度</div>
+        <div class="muted">星星、连续天数、每个词的记忆盒都存在本机浏览器里，不会上传。</div>
+        <div class="btn-row">
+          <button class="btn btn--ghost btn--small" data-action="reset">重置全部进度</button>
+          <button class="btn btn--soft btn--small" data-action="help">查看记忆方法说明</button>
+        </div>
+      </div>`;
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 玩法说明（设计原理）                                                  */
+  /* --------------------------------------------------------------------- */
+  function viewHelp() {
+    return `
+      <div class="section-head" style="margin-top:22px">
+        <h2 class="section-title">💡 为什么这样设计</h2>
+        <span class="section-sub">给家长 / 老师看的 3 分钟说明</span>
+        <span class="section-link" data-action="home">← 回首页</span>
+      </div>
+      <div class="card prose">
+        <p><b>结论先说：三种方法都要，但分工完全不同，缺一不可。</b>孤立地背词表、只玩游戏、或只按类分组，效果都不如把三者按「编码 → 挂钩 → 检索」串起来。</p>
+
+        <table>
+          <tr><th>方法</th><th>在游戏里负责什么</th><th>为什么对三年级有效</th></tr>
+          <tr><td>③ 一类一类记<br>（分类）</td><td>首页 10 个「单词岛」+ 学习卡片 +「单词回家」</td><td>降低第一次接触的认知负荷。8-9 岁孩子一次面对 120 个陌生词会直接放弃，按「食物 / 动物 / 家里」成组出现，大脑能把新词挂到已有的生活经验上。</td></tr>
+          <tr><td>① KET 句子<br>（语境）</td><td>每个词配一句 A2 难度短句 +「句子填空」</td><td>孤立的词只有一个线索，句子给了第二、第三个线索（场景 + 搭配）。KET 考的本来就是「在句子里听懂、读懂」，用考试同款短句记，等于顺便练了听力与阅读。</td></tr>
+          <tr><td>② 游戏<br>（检索）</td><td>听音选词 / 字母拼拼 / 每日挑战</td><td>真正决定记不记得住的是「主动把词从脑子里拽出来」，而不是「又看了一遍」。游戏让重复变得不讨厌，孩子愿意做够次数。</td></tr>
+        </table>
+
+        <h3>4 条关键设计</h3>
+        <ul>
+          <li><b>每个词、每句例句都出声，且只出英式音。</b>代码里 lang 恒为 <code>en-GB</code>，优先 Sonia / Libby / Ryan 等英式自然语音；没有 en-GB 语音时单词自动用英式词典真人录音。听 → 大声跟读 → 再听，把「声音、字母、意思」绑成一条记忆。</li>
+          <li><b>学的时候按类，考的时候打乱类。</b>同类词一起学容易，但同类词也最容易互相干扰（cat / dog / rabbit 混成一团）。所以所有游戏的干扰项刻意「2 个同类 + 1 个异类」，逼孩子做精细辨别。</li>
+          <li><b> Leitner 间隔重复。</b>每个词有 0~5 号记忆盒，答对升一盒（1/2/4/7/15/30 天后再见），答错立刻回 0 盒并在本轮/下轮再出现。快忘的词自动多练，记牢的词自动让路。</li>
+          <li><b>不扣分、不倒计时、只给星星。</b>答错不惩罚，只是把词再放一遍并读一遍正确发音。低焦虑 + 即时反馈，孩子才肯反复玩。</li>
+        </ul>
+
+        <h3>建议的每天 10–15 分钟</h3>
+        <ul>
+          <li>① 打开 1 个单词岛，看 6–8 张学习卡：自动发音 → 点「跟我读」→ 听例句；</li>
+          <li>② 玩「听音选词」或「句子填空」一局（8 题）；</li>
+          <li>③ 再玩一局「每日挑战」，它会自动把今天该复习的词混进来；</li>
+          <li>④ 结束页把红色词点着再听一遍即可，不必额外抄写。</li>
+        </ul>
+
+        <h3>关于发音</h3>
+        <p>浏览器用的是系统语音，音质取决于设备。要接近「标准伦敦音 / RP」，请在「⚙️ 设置」里确认显示 ✅ 英式语音；若显示 ⚠️，按页面里的步骤安装 <b>English (United Kingdom)</b> 语音包（Windows 11 的 Sonia / Libby / Ryan，或 macOS 的 Daniel / Serena），然后用 Chrome / Edge 打开。项目本身不含音频文件，因此体积很小、离线也能用（词典录音兜底需联网）。</p>
+
+        <h3>关于词库</h3>
+        <p>内置 120 个 A2 Key 高频主题词（10 类 × 12 词），为教学精选，不是剑桥官方全表。所有例句 ≤ 12 词、用英式拼写（favourite / metres / neighbour / maths）。在 <code>data/words.js</code> 按格式加一行就能扩词，<code>node scripts/validate-data.mjs</code> 可以检查例句是否合规。</p>
+      </div>`;
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 游戏启动                                                              */
+  /* --------------------------------------------------------------------- */
+  function startGame(id) {
+    const g = GAMES.find(x => x.id === id) || GAMES[0];
+    clearTimers();
+    state.gameId = id;
+    state.qi = 0; state.answered = false;
+    state.roundCorrect = 0; state.roundStars = 0; state.wrongWords = [];
+    state.roundTotal = g.n;
+
+    if (id === "sort") {
+      state.sort = Games.sortRound(KET_WORDS, KET_CATEGORIES);
+      state.sort.tries = {};
+      state.view = "sort";
+    } else if (id === "spell") {
+      state.spellList = Games.spellWords(KET_WORDS, g.n);
+      state.roundTotal = state.spellList.length;
+      state.spellIdx = 0;
+      setupSpell();
+      state.view = "spell";
+    } else {
+      const pool = Store.sessionPool(KET_WORDS, g.n);
+      state.questions = pool.map((w, i) => Games.mcq(w, g.types[i % g.types.length], KET_WORDS));
+      state.roundTotal = state.questions.length;
+      state.view = "mcq";
+    }
+    render();
+  }
+
+  /* --------------------------------------------------------------------- */
+  /* 事件                                                                  */
+  /* --------------------------------------------------------------------- */
+  function handle(action, d) {
+    switch (action) {
+      case "home":        goHome(); break;
+      case "words":       state.view = "words"; state.filter = "all"; render(); break;
+      case "help":        state.view = "help"; render(); break;
+      case "settings":    state.view = "settings"; render(); break;
+      case "open-cat":    state.cat = d.cat; state.studyIdx = 0; state.view = "study"; render(); break;
+      case "start-game":  startGame(d.game); break;
+      case "again":       startGame(state.gameId || "daily"); break;
+      case "study-prev":  state.studyIdx--; render(); break;
+      case "study-next":  state.studyIdx++; render(); break;
+      case "shadow":      shadowRead(); break;
+      case "opt":         answer(Number(d.i)); break;
+      case "next":        nextQuestion(); break;
+      case "basket":      sortPlace(d.cat); break;
+      case "word-chip":   sortSelect(wordOf(d.w)); break;
+      case "tile":        spellPick(d.id); break;
+      case "slot":        spellRemove(Number(d.i)); break;
+      case "spell-check": spellCheck(); break;
+      case "filter":      state.filter = d.cat; render(); break;
+      case "seg": {
+        const key = d.key;
+        let val = d.val;
+        if (key === "rate") val = Number(val);
+        if (key === "dailyNew") val = Number(val);
+        if (key === "source") Speech.setSource(val);
+        if (key === "rate") Speech.setRate(val);
+        Store.setSetting(key, val);
+        render();
+        break;
+      }
+      case "reset":
+        if (window.confirm("确定清空所有星星和单词进度吗？此操作不能撤销。")) {
+          Store.reset(); Speech.setSource("auto"); Speech.setRate(0.85);
+          showToast("进度已清空，重新开始吧 🌱"); goHome();
+        }
+        break;
+    }
+  }
+
+  document.addEventListener("click", e => {
+    Speech.unlock();                       // 首次点击解锁浏览器语音队列
+    const say = e.target.closest("[data-say]");
+    if (say) {
+      const text = say.dataset.say;
+      const kind = say.dataset.kind;
+      if (kind === "word") Speech.speak(text, { word: true });
+      else if (kind === "spell") Speech.spell(text);
+      else Speech.speak(text);
+      return;
+    }
+    const el = e.target.closest("[data-action]");
+    if (el) handle(el.dataset.action, el.dataset);
+  });
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { goHome(); return; }
+    if (state.view === "mcq") {
+      if (!state.answered && /^[1-4]$/.test(e.key)) { Speech.unlock(); answer(Number(e.key) - 1); }
+      else if (e.key === "Enter" && state.answered) nextQuestion();
+    } else if (state.view === "study") {
+      if (e.key === "ArrowLeft") { state.studyIdx--; render(); }
+      if (e.key === "ArrowRight") { state.studyIdx++; render(); }
+    }
+  });
+
+  // 启动时把持久化的偏好同步给发音引擎
+  Speech.setSource(Store.setting("source") || "auto");
+  Speech.setRate(Number(Store.setting("rate")) || 0.85);
+  render();
+})();
