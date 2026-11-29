@@ -1,0 +1,13 @@
+{
+  "name": "ket-word-planet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "给三年级孩子的 KET (A2 Key) 单词游戏：分类记忆 + KET 例句 + 游戏化间隔重复，全程标准英式 en-GB 发音",
+  "scripts": {
+    "validate": "node scripts/validate-data.mjs",
+    "test": "node scripts/smoke-test.mjs",
+    "check": "node scripts/validate-data.mjs && node scripts/smoke-test.mjs && node --check data/words.js && node --check js/speech.js && node --check js/store.js && node --check js/games.js && node --check js/app.js"
+  },
+  "license": "MIT",
+  "keywords": ["KET", "A2-Key", "vocabulary", "kids", "British-English", "en-GB", "spaced-repetition", "game"]
+}
