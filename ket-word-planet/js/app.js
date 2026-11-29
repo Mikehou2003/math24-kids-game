@@ -27,11 +27,27 @@
 
   const state = {
     view: "home", cat: null, studyIdx: 0, filter: "all",
+    level: "all", wordQuery: "", wordPage: 1, topicFilter: "all",
     gameId: null, questions: [], qi: 0, answered: false, nextTimer: null,
     roundTotal: 0, roundCorrect: 0, roundStars: 0, wrongWords: [],
     sort: null, spell: null, spellList: [], spellIdx: 0,
     shadowTimers: []
   };
+  const PAGE_SIZE = 40;
+  const LEVELS = [
+    { id: "all", name: "全部" }, { id: "A1", name: "A1 基础" },
+    { id: "A2", name: "A2 核心" }, { id: "A2+", name: "A2+ 冲刺" }
+  ];
+
+  /** 当前难度下可见的词（游戏、学习卡、词库都基于它） */
+  function activeWords() {
+    return state.level === "all" ? KET_WORDS : KET_WORDS.filter(w => w.level === state.level);
+  }
+  function levelChipHtml() {
+    return LEVELS.map(l =>
+      `<button class="filter-chip ${state.level === l.id ? "filter-chip--on" : ""}"
+               data-action="level" data-level="${l.id}">${l.name}</button>`).join("");
+  }
 
   /* --------------------------------------------------------------------- */
   /* 小工具                                                                */
@@ -63,10 +79,7 @@
     state.shadowTimers = [];
   }
 
-  function highlight(sentence, word) {
-    const re = new RegExp("\\b(" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")\\b", "i");
-    return esc(sentence).replace(re, "<b>$1</b>");
-  }
+  const highlight = (s, w) => Games.highlight(s, w);
 
   function catOf(id) { return KET_CATEGORIES.find(c => c.id === id) || KET_CATEGORIES[0]; }
   function wordOf(w) { return KET_WORDS.find(x => x.w === w); }
@@ -75,7 +88,7 @@
   /* 通用骨架                                                              */
   /* --------------------------------------------------------------------- */
   function topbar() {
-    const st = Store.stats(KET_WORDS);
+    const st = Store.stats(activeWords());
     return `
     <header class="topbar"><div class="topbar-inner">
       <div class="brand" data-action="home">
@@ -115,6 +128,17 @@
       setTimeout(() => Speech.speak(w.w, { word: true }), 420);
     }
     if (state.view === "settings") Speech.refresh();
+    if (state.view === "words" && state._focusSearch) {
+      state._focusSearch = false;
+      const el = document.getElementById("wordSearch");
+      if (el && typeof el.focus === "function") {
+        el.focus();
+        if (typeof el.setSelectionRange === "function") {
+          const n = String(el.value || "").length;
+          el.setSelectionRange(n, n);
+        }
+      }
+    }
   }
 
   function goHome() { state.view = "home"; render(); }
@@ -123,10 +147,10 @@
   /* 首页                                                                  */
   /* --------------------------------------------------------------------- */
   function viewHome() {
-    const st = Store.stats(KET_WORDS);
+    const st = Store.stats(activeWords());
     const cats = KET_CATEGORIES.map(c => {
-      const pct = Store.mastery(c.id, KET_WORDS);
-      const count = KET_WORDS.filter(w => w.cat === c.id).length;
+      const pct = Store.mastery(c.id, activeWords());
+      const count = activeWords().filter(w => w.cat === c.id).length;
       return `
       <div class="cat-card" data-action="open-cat" data-cat="${c.id}">
         <span class="cat-count">${count} 词</span>
@@ -147,22 +171,32 @@
 
     return `
       <section class="hero">
-        <h1>今天也来星球上记单词吧！</h1>
-        <p>🔊 每个单词、每个例句都是标准英式发音。先听、再跟读、然后玩游戏把它「拽」出来 —— 这样才真的记得住。</p>
+        <h1>${KET_WORDS.length.toLocaleString()} 个 KET 单词，一起闯关！</h1>
+        <p>🔊 词库合并了 2,188 词 KET 2000 表 + 1,728 词剑桥 A2 Key 官方表。每个词、每个句子都是标准英式发音，先听、再跟读、然后玩游戏把它「拽」出来。</p>
         <button class="btn" data-action="start-game" data-game="daily">⭐ 开始今天的挑战</button>
         <div class="hero-emoji">🚀</div>
       </section>
+
+      <div class="level-bar">
+        <span class="level-label">🎚️ 难度</span>${levelChipHtml()}
+        <span class="level-note">当前 ${activeWords().length.toLocaleString()} 词 · 三年级建议从 A1 开始</span>
+      </div>
 
       <div class="stat-row">
         <div class="stat"><div class="stat-num">${st.learned}</div><div class="stat-label">已学单词</div></div>
         <div class="stat"><div class="stat-num">${st.due}</div><div class="stat-label">今天该复习</div></div>
         <div class="stat"><div class="stat-num">${st.mastered}</div><div class="stat-label">已经记牢</div></div>
-        <div class="stat"><div class="stat-num">${KET_WORDS.length}</div><div class="stat-label">词库总量</div></div>
+        <div class="stat"><div class="stat-num">${KET_WORDS.length.toLocaleString()}</div><div class="stat-label">词库总量</div></div>
+      </div>
+
+      <div class="info-box" style="margin-top:14px">
+        📊 词库构成：<b>2,552 词条</b> = 仅 KET 2000 的 825 + 两表重合 1,246 + 官方独有 361 + 手写精讲 120 ｜
+        分级 A1 809 / A2 1,144 / A2+ 599 ｜ 1,723 词带英式音标、499 词带常见搭配、252 词带官方示例、855 词带官方主题（25 类）。
       </div>
 
       <div class="section-head">
         <h2 class="section-title">🏝️ 第一步 · 按类认识新朋友</h2>
-        <span class="section-sub">同类词一起出现，孩子不必一次面对 120 个陌生词</span>
+        <span class="section-sub">11 个主题岛，先从一个岛开始，不必一次面对 2,552 个陌生词</span>
         <span class="section-link" data-action="words">查看全部词库 →</span>
       </div>
       <div class="cat-grid">${cats}</div>
@@ -175,22 +209,41 @@
       <div class="game-grid">${games}</div>
 
       <div class="footer">
-        建议每天 10–15 分钟：先看 1 个岛的学习卡 → 跟读 → 再玩 2 个小游戏。<br>
-        进度只保存在这台设备的浏览器里 · 词库可在 <code>data/words.js</code> 自由扩充
+        建议每天 10–15 分钟：先用难度筛选锁定 A1 → 看 1 个岛的学习卡 → 跟读 → 再玩 2 个小游戏。<br>
+        进度只保存在这台设备的浏览器里 · 词库由 <code>scripts/build-words.mjs</code> 从两份官方词表生成
       </div>`;
   }
 
   /* --------------------------------------------------------------------- */
   /* 学习卡片                                                              */
   /* --------------------------------------------------------------------- */
+  function studyList() {
+    const list = activeWords().filter(w => w.cat === state.cat);
+    return list.length ? list : KET_WORDS.filter(w => w.cat === state.cat);
+  }
   function currentStudyWord() {
-    const list = KET_WORDS.filter(w => w.cat === state.cat);
+    const list = studyList();
     return list[((state.studyIdx % list.length) + list.length) % list.length];
+  }
+  function metaRow(w) {
+    const bits = [];
+    if (w.ipa) bits.push(`<span class="meta-item">🔉 ${esc(w.ipa)}</span>`);
+    if (w.pos) bits.push(`<span class="meta-item">📎 ${esc(w.pos)}</span>`);
+    if (w.level) bits.push(`<span class="meta-item">🎚️ ${esc(w.level)}</span>`);
+    if (w.topic) bits.push(`<span class="meta-item">🏷️ ${esc(w.topic)}</span>`);
+    if (w.core) bits.push(`<span class="meta-item meta-item--core">⭐ 精讲词</span>`);
+    return bits.length ? `<div class="meta-row">${bits.join("")}</div>` : "";
+  }
+  function extraRow(w) {
+    const bits = [];
+    if (w.col) bits.push(`<div class="extra-line">🔗 <b>常见搭配</b> ${esc(w.col)}</div>`);
+    if (w.ex) bits.push(`<div class="extra-line">📘 <b>官方示例</b> ${esc(w.ex)}</div>`);
+    return bits.length ? `<div class="extra-box">${bits.join("")}</div>` : "";
   }
 
   function viewStudy() {
     const c = catOf(state.cat);
-    const list = KET_WORDS.filter(w => w.cat === state.cat);
+    const list = studyList();
     const idx = ((state.studyIdx % list.length) + list.length) % list.length;
     const w = list[idx];
     const pct = Math.round(((idx + 1) / list.length) * 100);
@@ -207,6 +260,7 @@
         <div class="study-emoji">${w.emoji}</div>
         <div class="study-word">${esc(w.w)}</div>
         <div class="study-zh">${esc(w.zh)}</div>
+        ${metaRow(w)}
         <button class="speak-big" data-say="${esc(w.w)}" data-kind="word" title="再听一次">🔊</button>
         <div class="btn-row" style="justify-content:center;margin-top:0">
           <button class="btn btn--soft btn--small" data-say="${esc(w.w)}" data-kind="spell">🔤 听拼读</button>
@@ -216,6 +270,7 @@
 
         <div class="study-sentence">${highlight(w.s, w.w)}</div>
         <div class="muted">${esc(w.szh)}</div>
+        ${extraRow(w)}
 
         <div class="shadow-box" id="shadowText" style="margin-top:16px">
           🗣️ 跟读三步：听一遍 → 自己大声读一遍 → 再听一遍比一比。开口说过 的词，比只看过的词记得牢得多。
@@ -223,6 +278,7 @@
 
         <div class="study-nav">
           <button class="btn btn--ghost" data-action="study-prev">← 上一个</button>
+          <button class="btn btn--soft" data-action="study-random">🔀 随机一个</button>
           <button class="btn btn--primary" data-action="study-next">认识了，下一个 →</button>
         </div>
         <div class="btn-row" style="justify-content:center">
@@ -535,8 +591,8 @@
         <div class="stat-row" style="margin-top:18px">
           <div class="stat"><div class="stat-num">${state.roundStars}/${state.roundTotal}</div><div class="stat-label">一次答对</div></div>
           <div class="stat"><div class="stat-num">${pct}%</div><div class="stat-label">本轮表现</div></div>
-          <div class="stat"><div class="stat-num">${Store.stats(KET_WORDS).stars}</div><div class="stat-label">累计星星</div></div>
-          <div class="stat"><div class="stat-num">${Store.stats(KET_WORDS).due}</div><div class="stat-label">待复习词</div></div>
+          <div class="stat"><div class="stat-num">${Store.stats(activeWords()).stars}</div><div class="stat-label">累计星星</div></div>
+          <div class="stat"><div class="stat-num">${Store.stats(activeWords()).due}</div><div class="stat-label">待复习词</div></div>
         </div>
         ${review}
         <div class="btn-row" style="justify-content:center;margin-top:22px">
@@ -554,25 +610,56 @@
     const chips = [{ id: "all", name: "全部", emoji: "📚" }].concat(KET_CATEGORIES)
       .map(c => `<button class="filter-chip ${state.filter === c.id ? "filter-chip--on" : ""}"
                   data-action="filter" data-cat="${c.id}">${c.emoji} ${c.name}</button>`).join("");
-    const list = KET_WORDS.filter(w => state.filter === "all" || w.cat === state.filter);
-    const rows = list.map(w => `
+    const topics = [...new Set(KET_WORDS.map(w => w.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh"));
+
+    const q = state.wordQuery.trim().toLowerCase();
+    const filtered = activeWords().filter(w => {
+      if (state.filter !== "all" && w.cat !== state.filter) return false;
+      if (state.topicFilter !== "all" && w.topic !== state.topicFilter) return false;
+      if (!q) return true;
+      return w.w.toLowerCase().includes(q) || w.zh.includes(q) ||
+             (w.topic && w.topic.includes(q)) || (w.col && w.col.toLowerCase().includes(q));
+    });
+    const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (state.wordPage > pages) state.wordPage = pages;
+    const page = filtered.slice((state.wordPage - 1) * PAGE_SIZE, state.wordPage * PAGE_SIZE);
+    const rows = page.map(w => `
       <div class="word-row">
         <span class="word-row-emoji">${w.emoji}</span>
         <div style="min-width:0">
-          <div class="word-row-main">${esc(w.w)} <span style="font-size:12px;color:var(--muted)">${esc(w.zh)}</span></div>
-          <div class="word-row-sub">${esc(w.s)}</div>
+          <div class="word-row-main">${esc(w.w)} <span class="word-tag">${esc(w.level)}</span>
+            <span style="font-size:12px;color:var(--muted)">${esc(w.zh)}</span></div>
+          <div class="word-row-sub">${w.ipa ? esc(w.ipa) + " · " : ""}${esc(w.s)}</div>
         </div>
         <button class="mini-speak" data-say="${esc(w.w)}" data-kind="word" title="英式发音">🔊</button>
-      </div>`).join("");
+      </div>`).join("") || `<div class="muted" style="padding:20px">没有找到匹配的词，换个关键词试试 🔍</div>`;
 
     return `
       <div class="section-head" style="margin-top:22px">
         <h2 class="section-title">📚 全部词库</h2>
-        <span class="section-sub">共 ${KET_WORDS.length} 词 · 点 🔊 听英式发音 · 例句为 KET 难度</span>
+        <span class="section-sub">共 ${KET_WORDS.length.toLocaleString()} 词 · 当前筛出 ${filtered.length.toLocaleString()} 词 · 点 🔊 听英式发音</span>
         <span class="section-link" data-action="home">← 回首页</span>
       </div>
+      <div class="search-bar">
+        <input id="wordSearch" class="search-input" type="search" placeholder="🔍 搜单词 / 中文 / 搭配，例如 apple、游泳、email"
+               value="${esc(state.wordQuery)}" autocomplete="off">
+        <select id="topicSelect" class="search-select">
+          <option value="all">🏷️ 全部官方主题</option>
+          ${topics.map(t => `<option value="${esc(t)}" ${state.topicFilter === t ? "selected" : ""}>${esc(t)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="words-toolbar">
+        <span class="level-label">🎚️</span>${levelChipHtml()}
+      </div>
       <div class="words-toolbar">${chips}</div>
-      <div class="word-list">${rows}</div>`;
+      <div class="word-list">${rows}</div>
+      <div class="pager">
+        <button class="btn btn--ghost btn--small" data-action="word-page" data-delta="-1"
+                ${state.wordPage <= 1 ? "disabled" : ""}>← 上一页</button>
+        <span class="pager-info">第 ${state.wordPage} / ${pages} 页 · 每页 ${PAGE_SIZE} 词</span>
+        <button class="btn btn--ghost btn--small" data-action="word-page" data-delta="1"
+                ${state.wordPage >= pages ? "disabled" : ""}>下一页 →</button>
+      </div>`;
   }
 
   /* --------------------------------------------------------------------- */
@@ -620,6 +707,13 @@
             { v: "youdao",  t: "英式词典真人录音" }
           ], Store.setting("source"))}
           <div class="settings-note">自动 = 有 en-GB 语音就用系统自然语音；没有时单词改走英式词典录音（需联网）。</div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-label">学习难度</span>
+          <div class="seg">${LEVELS.map(l =>
+            `<button class="seg-btn ${state.level === l.id ? "seg-btn--on" : ""}"
+                     data-action="level" data-level="${l.id}">${l.name}</button>`).join("")}</div>
+          <div class="settings-note">切换后，首页、学习卡片、游戏出题、词库都只使用该难度的词（A1 809 / A2 1,144 / A2+ 599）。三年级建议先锁 A1。</div>
         </div>
         <div class="settings-row">
           <span class="settings-label">朗读语速</span>
@@ -673,8 +767,8 @@
 
         <table>
           <tr><th>方法</th><th>在游戏里负责什么</th><th>为什么对三年级有效</th></tr>
-          <tr><td>③ 一类一类记<br>（分类）</td><td>首页 10 个「单词岛」+ 学习卡片 +「单词回家」</td><td>降低第一次接触的认知负荷。8-9 岁孩子一次面对 120 个陌生词会直接放弃，按「食物 / 动物 / 家里」成组出现，大脑能把新词挂到已有的生活经验上。</td></tr>
-          <tr><td>① KET 句子<br>（语境）</td><td>每个词配一句 A2 难度短句 +「句子填空」</td><td>孤立的词只有一个线索，句子给了第二、第三个线索（场景 + 搭配）。KET 考的本来就是「在句子里听懂、读懂」，用考试同款短句记，等于顺便练了听力与阅读。</td></tr>
+          <tr><td>③ 一类一类记<br>（分类）</td><td>首页 11 个「单词岛」+ 学习卡片 +「单词回家」</td><td>降低第一次接触的认知负荷。8-9 岁孩子一次面对 2,552 个陌生词会直接放弃，按主题岛成组出现，大脑能把新词挂到已有的生活经验上。</td></tr>
+          <tr><td>① KET 句子<br>（语境）</td><td>每个词配一句可填空的短句 +「句子填空」</td><td>孤立的词只有一个线索，句子给了第二、第三个线索（场景 + 搭配）。KET 考的本来就是「在句子里听懂、读懂」，用考试同款短句记，等于顺便练了听力与阅读。</td></tr>
           <tr><td>② 游戏<br>（检索）</td><td>听音选词 / 字母拼拼 / 每日挑战</td><td>真正决定记不记得住的是「主动把词从脑子里拽出来」，而不是「又看了一遍」。游戏让重复变得不讨厌，孩子愿意做够次数。</td></tr>
         </table>
 
@@ -697,8 +791,14 @@
         <h3>关于发音</h3>
         <p>浏览器用的是系统语音，音质取决于设备。要接近「标准伦敦音 / RP」，请在「⚙️ 设置」里确认显示 ✅ 英式语音；若显示 ⚠️，按页面里的步骤安装 <b>English (United Kingdom)</b> 语音包（Windows 11 的 Sonia / Libby / Ryan，或 macOS 的 Daniel / Serena），然后用 Chrome / Edge 打开。项目本身不含音频文件，因此体积很小、离线也能用（词典录音兜底需联网）。</p>
 
-        <h3>关于词库</h3>
-        <p>内置 120 个 A2 Key 高频主题词（10 类 × 12 词），为教学精选，不是剑桥官方全表。所有例句 ≤ 12 词、用英式拼写（favourite / metres / neighbour / maths）。在 <code>data/words.js</code> 按格式加一行就能扩词，<code>node scripts/validate-data.mjs</code> 可以检查例句是否合规。</p>
+        <h3>关于词库（2,552 词，已达到 2000+ 目标）</h3>
+        <p>合并两份表并去重：<b>KET 2000 Plus 词表 2,188 条</b>（自带 10 个主题模块 + A1/A2/A2+ 难度 + 常见搭配）＋<b>Cambridge A2 Key 官方完整词汇表 2025 版 1,728 条</b>（带英式音标、官方示例、25 个官方主题索引），官方表独有 361 词，另有 <b>120 个手写精讲词</b>（真实情境例句，优先保留）。并集 2,552 词条，含 237 个短语动词/固定搭配。</p>
+        <ul>
+          <li><b>分级：</b>A1 809 / A2 1,144 / A2+ 599。首页「🎚️ 难度」可锁定某一级，三年级建议先学 A1；切换后学习卡、游戏出题、词库都跟着变。</li>
+          <li><b>元信息：</b>1,723 词带英式音标、499 词带常见搭配、252 词带官方示例，学习卡片上会显示；词库页支持按单词/中文/搭配搜索、按官方主题筛选、分页浏览。</li>
+          <li><b>两类例句，如实说明：</b>120 个精讲词是手写真实情境句；其余 2,400+ 词用「可填空的短载体句 + 中文词义线索」保证每词都能听音、跟读、做句子填空，同时把官方搭配/示例原文单独展示在学习卡上，不伪造中文翻译。</li>
+          <li><b>可复现：</b>原始两份 xlsx 经只读导出为 <code>data/source/*.json</code>，运行 <code>node scripts/build-words.mjs</code> 即重新生成 <code>data/words.js</code>；<code>node scripts/validate-data.mjs</code> 检查每个例句是否真的含目标词。</li>
+        </ul>
       </div>`;
   }
 
@@ -714,18 +814,19 @@
     state.roundTotal = g.n;
 
     if (id === "sort") {
+      // 分类游戏用全库取样，保证每个岛都凑得到 2 个词
       state.sort = Games.sortRound(KET_WORDS, KET_CATEGORIES);
       state.sort.tries = {};
       state.view = "sort";
     } else if (id === "spell") {
-      state.spellList = Games.spellWords(KET_WORDS, g.n);
+      state.spellList = Games.spellWords(activeWords(), g.n);
       state.roundTotal = state.spellList.length;
       state.spellIdx = 0;
       setupSpell();
       state.view = "spell";
     } else {
-      const pool = Store.sessionPool(KET_WORDS, g.n);
-      state.questions = pool.map((w, i) => Games.mcq(w, g.types[i % g.types.length], KET_WORDS));
+      const pool = Store.sessionPool(activeWords(), g.n);
+      state.questions = pool.map((w, i) => Games.mcq(w, g.types[i % g.types.length], activeWords()));
       state.roundTotal = state.questions.length;
       state.view = "mcq";
     }
@@ -746,6 +847,7 @@
       case "again":       startGame(state.gameId || "daily"); break;
       case "study-prev":  state.studyIdx--; render(); break;
       case "study-next":  state.studyIdx++; render(); break;
+      case "study-random": state.studyIdx = Math.floor(Math.random() * studyList().length); render(); break;
       case "shadow":      shadowRead(); break;
       case "opt":         answer(Number(d.i)); break;
       case "next":        nextQuestion(); break;
@@ -754,7 +856,9 @@
       case "tile":        spellPick(d.id); break;
       case "slot":        spellRemove(Number(d.i)); break;
       case "spell-check": spellCheck(); break;
-      case "filter":      state.filter = d.cat; render(); break;
+      case "filter":      state.filter = d.cat; state.wordPage = 1; render(); break;
+      case "level":       state.level = d.level; state.wordPage = 1; state.studyIdx = 0; render(); break;
+      case "word-page":   state.wordPage = Math.max(1, state.wordPage + Number(d.delta)); render(); break;
       case "seg": {
         const key = d.key;
         let val = d.val;
@@ -788,6 +892,23 @@
     }
     const el = e.target.closest("[data-action]");
     if (el) handle(el.dataset.action, el.dataset);
+  });
+
+  // 词库搜索：重绘后把光标放回输入框，避免每敲一个字就失焦
+  document.addEventListener("input", e => {
+    if (e.target && e.target.id === "wordSearch") {
+      state.wordQuery = e.target.value;
+      state.wordPage = 1;
+      state._focusSearch = true;
+      render();
+    }
+  });
+  document.addEventListener("change", e => {
+    if (e.target && e.target.id === "topicSelect") {
+      state.topicFilter = e.target.value;
+      state.wordPage = 1;
+      render();
+    }
   });
 
   document.addEventListener("keydown", e => {

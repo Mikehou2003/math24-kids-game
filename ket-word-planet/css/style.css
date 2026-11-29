@@ -274,6 +274,31 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .prose th{background:#f4f8ff;font-weight:900}
 .footer{text-align:center;color:var(--muted);font-size:12px;font-weight:700;margin-top:28px;line-height:1.9}
 
+/* ---------- 大词库：难度 / 搜索 / 分页 / 元信息 ---------- */
+.level-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px}
+.level-label{font-weight:900;font-size:13px;color:var(--ink2)}
+.level-note{font-size:12px;color:var(--muted);font-weight:800;margin-left:auto}
+.meta-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.meta-item{background:#f2f6ff;border:1px solid #dce8ff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;color:var(--ink2)}
+.meta-item--core{background:#fff3d6;border-color:#ffdf95;color:#9a6800}
+.extra-box{margin-top:14px;background:#f7faff;border:2px solid #e3ecff;border-radius:16px;padding:10px 14px;text-align:left}
+.extra-line{font-size:13px;font-weight:700;color:var(--ink2);line-height:1.8;word-break:break-word}
+.extra-line b{color:var(--blue)}
+.search-bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.search-input{
+  flex:1;min-width:220px;min-height:48px;padding:10px 16px;border-radius:14px;
+  border:2px solid var(--line2);background:#fff;font-size:15px;font-weight:700;
+  font-family:inherit;color:var(--ink);
+}
+.search-input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px #e5eeff}
+.search-select{min-height:48px;padding:10px 12px;border-radius:14px;border:2px solid var(--line2);
+  background:#fff;font-size:14px;font-weight:800;font-family:inherit;color:var(--ink2);max-width:220px}
+.word-tag{display:inline-block;background:#eef4ff;color:var(--blue);border-radius:6px;
+  padding:1px 6px;font-size:10px;font-weight:900;vertical-align:middle}
+.pager{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:20px}
+.pager-info{font-size:13px;font-weight:800;color:var(--muted)}
+button[disabled]{opacity:.4;cursor:not-allowed;transform:none !important}
+
 /* ---------- Toast / 星星特效 ---------- */
 .toast{
   position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);

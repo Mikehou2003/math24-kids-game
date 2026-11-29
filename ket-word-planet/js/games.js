@@ -15,7 +15,24 @@ const Games = (() => {
     return b;
   }
   const rnd = a => a[Math.floor(Math.random() * a.length)];
-  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  /** 大小写不敏感的「字面」查找：短语 / 含标点重音的词条也能安全替换 */
+  function findIn(text, needle) {
+    const i = text.toLowerCase().indexOf(needle.toLowerCase());
+    return i < 0 ? null : { start: i, end: i + needle.length };
+  }
+  function gap(sentence, w) {
+    const hit = findIn(sentence, w);
+    return hit ? sentence.slice(0, hit.start) + "______" + sentence.slice(hit.end) : sentence;
+  }
+  function highlight(sentence, w) {
+    const hit = findIn(sentence, w);
+    return hit
+      ? escHtml(sentence.slice(0, hit.start)) + "<b>" + escHtml(sentence.slice(hit.start, hit.end)) + "</b>" + escHtml(sentence.slice(hit.end))
+      : escHtml(sentence);
+  }
+  const escHtml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
   function distractors(word, all, n) {
     n = n || 3;
@@ -50,12 +67,11 @@ const Games = (() => {
       };
     }
 
-    const gap = word.s.replace(new RegExp("\\b" + escRe(word.w) + "\\b", "i"), "______");
     return {
       type: "sentence", word, answer,
       title: "📖 读小句子，把缺的词补回去",
-      tip: "点 🔊 可以听整句的英式朗读（KET 听力同款短句）",
-      gap: gap,
+      tip: "点 🔊 可以听整句的英式朗读 · 中文提示里藏着词义线索",
+      gap: gap(word.s, word.w),
       gapZh: word.szh,
       options: opts.map(o => ({ emoji: "", main: o.w, sub: o.zh })),
       autoSpeak: null,
@@ -82,5 +98,5 @@ const Games = (() => {
     return shuffle(word.split("").map((ch, i) => ({ ch: ch, id: i, used: false })));
   }
 
-  return { mcq, sortRound, spellWords, tiles, shuffle, rnd };
+  return { mcq, sortRound, spellWords, tiles, shuffle, rnd, gap, highlight };
 })();
