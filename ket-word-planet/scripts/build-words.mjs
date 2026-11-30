@@ -428,6 +428,131 @@ const fill = (s, sc) => s.replace(/\{p1\}/g, sc.p1).replace(/\{things\}/g, sc.th
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const leakRe = say => new RegExp("(^|[^a-z])" + escRe(say) + "([^a-z]|$)", "i");
 
+/* =========================================================================
+ * 考官提问的中文翻译：按最终英文提问精确映射（覆盖全部 93 种句式 + 泄题候选）。
+ * 中文要贴合 KET 口语考场语气，方便孩子和家长看懂「考官到底在问什么」。
+ * ========================================================================= */
+const Q_ZH = {
+  // Part 2 图片讨论 / 选择与理由
+  "Which one do you like best? Say why.": "你最喜欢哪一个？说说为什么。",
+  "Which one do you like best?": "你最喜欢哪一个？",
+  "Which of these do you prefer? Say why.": "这些里面你更喜欢哪个？说说为什么。",
+  "Which do you prefer? Say why.": "你更喜欢哪个？说说为什么。",
+  "Which do you prefer, football or tennis?": "足球和网球，你更喜欢哪个？",
+  "What do you think about this one?": "你觉得这个怎么样？",
+  "Do you like it? Say why.": "你喜欢它吗？说说为什么。",
+  "Do you like this? Say why or why not.": "你喜欢这个吗？说说为什么喜欢或不喜欢。",
+  "Do you like these activities? Say why or why not.": "你喜欢这些活动吗？说说为什么喜欢或不喜欢。",
+  "Do you like these everyday things? Say why or why not.": "你喜欢这些日常用品吗？说说为什么喜欢或不喜欢。",
+  "Do you like these places? Say why or why not.": "你喜欢这些地方吗？说说为什么喜欢或不喜欢。",
+  "Do you like these things to buy? Say why or why not.": "这些东西你想买吗？说说为什么想买或不想买。",
+  "Do you like these kinds of food? Say why or why not.": "你喜欢这几种食物吗？说说为什么喜欢或不喜欢。",
+  "Do you like these free-time activities? Say why or why not.": "你喜欢这些课余活动吗？说说为什么喜欢或不喜欢。",
+  "Do you like these school activities? Say why or why not.": "你喜欢这些校园活动吗？说说为什么喜欢或不喜欢。",
+  "Do you like these feelings? Say why or why not.": "这些感受你有过吗？说说为什么。",
+  "Do you like these things in a home? Say why or why not.": "你喜欢家里的这些东西吗？说说为什么喜欢或不喜欢。",
+  "Do you like these people? Say why or why not.": "你喜欢这些人吗？说说为什么喜欢或不喜欢。",
+
+  // Part 1「Tell me something about …」长回答（按话题场景）
+  "Tell me something about your family and friends.": "跟我说说你的家人和朋友吧。",
+  "Tell me something about your home.": "跟我说说你的家吧。",
+  "Tell me something about the food you like.": "跟我说说你喜欢的食物吧。",
+  "Tell me something about your school day.": "跟我说说你在学校的一天吧。",
+  "Tell me something about your free-time activities.": "跟我说说你空闲时喜欢做什么吧。",
+  "Tell me something about places in your town.": "跟我说说你住的城市里有哪些地方吧。",
+  "Tell me something about the clothes you buy.": "跟我说说你平时买的衣服吧。",
+  "Tell me something about how you feel.": "跟我说说你的感受吧。",
+  "Tell me something about the weather where you live.": "跟我说说你那儿的天气吧。",
+  "Tell me something about your daily life.": "跟我说说你的日常生活吧。",
+  "Tell me something about your everyday life.": "跟我说说你的日常生活吧。",
+  "Tell me something about what you did last weekend.": "跟我说说你上周末做了什么吧。",
+  "Tell me something about what you do after school.": "跟我说说你放学后做什么吧。",
+  "Tell me something about your weekend.": "跟我说说你的周末吧。",
+  "Tell me something about your last weekend.": "跟我说说你上周末吧。",
+  "Tell me something about your classmates.": "跟我说说你的同学吧。",
+  "Tell me something about your hobbies.": "跟我说说你的爱好吧。",
+  "Tell me something about your hobby.": "跟我说说你的爱好吧。",
+  "Tell me something about your free time.": "跟我说说你的空闲时间吧。",
+  "Tell me something about your friends.": "跟我说说你的朋友吧。",
+  "Tell me something about your school.": "跟我说说你的学校吧。",
+  "Tell me something about your family.": "跟我说说你的家人吧。",
+  "Tell me something about where you live.": "跟我说说你住的地方吧。",
+  "Tell me something about where you study.": "跟我说说你上学的地方吧。",
+  "Tell me something about your evening.": "跟我说说你晚上通常做什么吧。",
+  "Tell me something about your morning.": "跟我说说你早上通常做什么吧。",
+  "Tell me something about your school week.": "跟我说说你上学的一周吧。",
+  "Tell me something about your birthday.": "跟我说说你的生日吧。",
+  "Tell me something about your best friend.": "跟我说说你最好的朋友吧。",
+  "Tell me something about your holiday.": "跟我说说你的假期吧。",
+  "Tell me something about your last holiday.": "跟我说说你上次假期吧。",
+  "Tell me something about your last birthday.": "跟我说说你上次生日吧。",
+  "Tell me something about your class.": "跟我说说你们班吧。",
+  "Tell me something about your classroom.": "跟我说说你们的教室吧。",
+  "Tell me something about your teacher.": "跟我说说你的老师吧。",
+  "Tell me something about your English teacher.": "跟我说说你的英语老师吧。",
+  "Tell me something about your favourite sport.": "跟我说说你最喜欢的运动吧。",
+  "Tell me something about your favourite film.": "跟我说说你最喜欢的电影吧。",
+  "Tell me something about your journey to school.": "跟我说说你上学的路程吧。",
+
+  // Part 1 日常问答 / 过去经历 / 未来计划
+  "What do you usually do at weekends?": "你周末通常做什么？",
+  "What did you do last weekend?": "你上周末做了什么？",
+  "What are you going to do next weekend?": "下周末你打算做什么？",
+  "What will you do at the weekend?": "这周末你打算做什么？",
+  "What was your weekend like?": "你周末过得怎么样？",
+  "How was your weekend?": "你周末过得怎么样？",
+  "How was your holiday?": "你假期过得怎么样？",
+  "How often do you go there?": "你多久去一次那儿？",
+  "How do you usually spend your free time?": "你平时怎么度过空闲时间？",
+  "How are you today?": "你今天好吗？",
+  "How do you get to school?": "你怎么去上学？",
+  "How did you do in the test?": "你考试考得怎么样？",
+  "Would you like to try a new activity?": "你想尝试一项新活动吗？",
+  "Would you like to come with us?": "想和我们一起去吗？",
+  "Would you like some cake?": "想来点蛋糕吗？",
+  "Would you like something to eat?": "想吃点什么吗？",
+  "What would you like to drink?": "你想喝点什么？",
+  "What do you usually drink?": "你通常喝什么？",
+  "Can you tell me about your hobbies?": "能跟我说说你的爱好吗？",
+  "Can you tell me the time, please?": "请问现在几点？",
+  "Can you say that again, please?": "能再说一遍吗？",
+  "Can I come in?": "我可以进来吗？",
+  "What can you see in this picture? Tell me about it.": "你在这张图片里看到了什么？跟我说说。",
+  "What does your teacher say in class?": "上课时老师会说什么？",
+  "What time do you get up?": "你几点起床？",
+  "When do you finish school?": "你几点放学？",
+  "What happened this morning?": "今天早上发生了什么？",
+  "Who sits next to you in class?": "上课时谁坐在你旁边？",
+  "Why do you like football?": "你为什么喜欢足球？",
+  "Did you have a good day?": "今天过得开心吗？",
+  "Are you going to bed?": "你要去睡了吗？",
+  "Is this your bag?": "这是你的包吗？",
+  "Have you got any brothers or sisters?": "你有兄弟姐妹吗？",
+  "Do you like sport?": "你喜欢运动吗？",
+  "Do you like reading?": "你喜欢阅读吗？",
+  "Do you like horror films?": "你喜欢恐怖片吗？",
+  "Do you like coffee?": "你喜欢咖啡吗？",
+  "Do you like this game?": "你喜欢这个游戏吗？",
+  "Do you and your friend like sport?": "你和你朋友都喜欢运动吗？",
+  "Shall we meet at four?": "我们四点见好吗？",
+
+  // 打招呼 / 应答语（KET 口语 Part 1 互动用语）
+  "Nice to meet you.": "很高兴认识你。",
+  "See you next week!": "下周见！"
+};
+
+/* 兜底：即便以后新增提问句式，也保证 qzh 是纯中文、不会是 undefined 或残留英文 */
+function fallbackZh(q) {
+  if (/^Tell me something about/.test(q)) return "跟我说说这个话题吧。";
+  if (/^Do you like/.test(q)) return "你喜欢这个吗？说说为什么喜欢或不喜欢。";
+  if (/^Which/.test(q)) return "你更喜欢哪一个？说说为什么。";
+  if (/^What/.test(q)) return "说说你的想法吧。";
+  if (/^How/.test(q)) return "说说你的情况吧。";
+  if (/^Would you like/.test(q)) return "你愿意试试吗？";
+  if (/^Can you/.test(q)) return "能跟我说说吗？";
+  return "请回答考官的问题。";
+}
+
 /* 不可数 / 运动 / 动名词：不加 the，也不能用 it 回指 */
 const BARE_UNCOUNT = new Set([
   "golf", "tennis", "football", "basketball", "baseball", "volleyball", "rugby", "hockey",
@@ -518,7 +643,8 @@ function makeDialogue(w, zh, pos, catId, core) {
 
   s = s.trim().replace(/^([a-z])/, c => c.toUpperCase());
   q = ensureNoLeak(q.trim(), say, sc, part);
-  return { q, s, szh, part, scene: sc.cn, say };
+  const qzh = Q_ZH[q] || fallbackZh(q);
+  return { q, qzh, s, szh, part, scene: sc.cn, say };
 }
 
 /* ---------- emoji：精讲词原图 + 中文释义关键词 → 兜底用模块图 ---------- */
@@ -572,7 +698,7 @@ for (const e of A.word_entries) {
   const off = OFFICIAL.get(k);
   put(k, {
     w, zh, cat, emoji: emojiFor(w, zh, cat, MODULES.find(m => m.id === cat).emoji),
-    q: d.q, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
+    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
     pos, level: (e.level || "A2").trim(),
     ipa: off ? (off.ipa || "").trim() : "",
     col: (e.collocation || "").trim(),
@@ -596,7 +722,7 @@ for (const e of B.word_entries) {
   const d = makeDialogue(w, zh, pos, cat, null);
   put(k, {
     w, zh, cat, emoji: emojiFor(w, zh, cat, MODULES.find(m => m.id === cat).emoji),
-    q: d.q, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
+    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
     pos, level: "A2",
     ipa: (e.ipa || "").trim(),
     col: "",
@@ -615,7 +741,7 @@ for (const c of CORE) {
   const d = makeDialogue(c.w, c.zh, base.pos || "n.", cat, c);
   words.set(k, {
     w: c.w, zh: c.zh, cat, emoji: c.emoji,
-    q: d.q, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
+    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
     pos: base.pos || "", level: "A1",
     ipa: base.ipa || "", col: base.col || "", ex: base.ex || "",
     topic: base.topic || "", src: "core", core: true
@@ -631,7 +757,7 @@ const header = `/* =============================================================
  *       + 120 个手写精讲词 → 合并去重 ${list.length} 词
  *
  * 例句 = KET 口语考场一问一答（依据 Cambridge《A2 Key for Schools Speaking test》）：
- *   q 考官/同伴提问（官方问法）/ s 考生完整回答，含目标词且可挖空
+ *   q 考官/同伴提问（官方问法）/ qzh 考官提问的中文翻译 / s 考生完整回答，含目标词且可挖空
  *   szh 中文场景提示 / part Part 1|Part 2 / scene 话题场景 / say 口语中实际说的形式
  * w 词条 / zh 中文 / cat 主题模块 / emoji
  * pos 词性 / level 难度 A1|A2|A2+ / ipa 英式音标 / col 常见搭配

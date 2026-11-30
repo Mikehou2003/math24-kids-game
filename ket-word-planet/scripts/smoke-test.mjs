@@ -3,7 +3,7 @@
  * 用一个最小 DOM 桩加载全部 5 个脚本，逐个渲染视图、模拟点击 / 输入 / 键盘，
  * 确认 2,552 词大词库 + KET 口语情景对话下每个页面都能正常生成 HTML、
  * 游戏循环不抛异常、页面里不出现 undefined / NaN，
- * 且考官提问气泡、Part / 场景标签、难度筛选、搜索、主题筛选、分页都可用。
+ * 且考官提问中英双语气泡（qzh）、Part / 场景标签、难度筛选、搜索、主题筛选、分页都可用。
  * 不需要安装任何依赖，也不需要真实浏览器。
  * ------------------------------------------------------------------------- */
 import fs from "node:fs";
@@ -131,7 +131,21 @@ check("词库 · 全部带难度分级", words.every(w => ["A1", "A2", "A2+"].in
 check("词库 · 短语/标点词条回答仍含 say",
       words.every(w => !w.s || w.s.toLowerCase().includes(String(w.say || w.w).toLowerCase())));
 check("词库 · 全部词条有口语对话字段",
-      words.every(w => w.q && w.part && w.scene && w.say && w.s && w.szh));
+      words.every(w => w.q && w.qzh && w.part && w.scene && w.say && w.s && w.szh));
+const qzhMap = new Map();
+let qzhSame = true;
+for (const w of words) {
+  if (qzhMap.has(w.q) && qzhMap.get(w.q) !== w.qzh) qzhSame = false;
+  qzhMap.set(w.q, w.qzh);
+}
+check("词库 · 全部考官提问有中文翻译 qzh",
+      words.every(w => w.qzh && /[\u4e00-\u9fff]/.test(w.qzh)));
+check("词库 · qzh 无英文残留/占位符/undefined",
+      words.every(w => !/undefined|NaN|\{\w+\}|[A-Za-z]/.test(w.qzh || "")));
+check("词库 · 同一英文提问中文翻译一致", qzhSame, "存在同 q 不同 qzh");
+check("词库 · 93 种提问逐条有中文",
+      qzhMap.size >= 90 && [...qzhMap.values()].every(v => /[\u4e00-\u9fff]/.test(v || "")),
+      "不同提问 " + qzhMap.size + " 种");
 check("词库 · 考官提问零泄题",
       words.every(w => !leakRe(w.say || w.w).test(w.q || "")));
 check("词库 · Part 1 与 Part 2 都覆盖",
@@ -154,6 +168,7 @@ click("open-cat", { cat: "m3" }); renderIsClean("学习卡片");
 check("学习卡片 · 显示元信息行", html().includes('class="meta-row"'));
 check("学习卡片 · 含随机抽卡", html().includes('data-action="study-random"'));
 check("学习卡片 · 显示考官提问气泡", html().includes('class="bubble bubble--examiner"'));
+check("学习卡片 · 考官气泡含中文翻译 qzh", html().includes('class="bubble-zh"'));
 check("学习卡片 · 显示考生回答气泡", html().includes('class="bubble bubble--candidate"'));
 check("学习卡片 · 显示 Part 与话题标签",
       html().includes('class="part-tag"') && html().includes('class="scene-tag"'));
@@ -176,6 +191,7 @@ click("start-game", { game: "sentence" }); renderIsClean("句子填空");
 check("句子填空 · 出现挖空", html().includes("<mark>______</mark>"));
 check("句子填空 · 题面显示考官提问",
       html().includes("bubble--examiner") && /Tell me|Do you|Which|What|How|Would/.test(html()));
+check("句子填空 · 题面显示中文提问", html().includes('class="bubble-zh"'));
 check("句子填空 · 标注口语环节与场景",
       html().includes("part-tag") && html().includes("scene-tag"));
 
@@ -208,6 +224,7 @@ click("help"); renderIsClean("玩法说明");
 check("玩法说明 · 写明 2,552 词来源", html().includes("2,552") && html().includes("KET 2000"));
 check("玩法说明 · 写明口语题型依据",
       html().includes("A2 Key for Schools Speaking") && html().includes("Part 2"));
+check("玩法说明 · 写明 qzh 中文翻译", html().includes("qzh") && html().includes("中文翻译"));
 
 // 9. 词库页（大词库支撑：搜索 / 主题 / 分页 / 难度 / 口语环节标签）
 click("words"); renderIsClean("全部词库");
@@ -217,6 +234,7 @@ check("词库 · 有分页器", html().includes('class="pager"'));
 check("词库 · 每页 ≤ 40 行", (html().match(/class="word-row"/g) || []).length <= 40);
 check("词库 · 显示总词数", /2[,，]?552/.test(html()));
 check("词库 · 每行标注口语环节与场景", html().includes('class="word-part"'));
+check("词库 · 每行标注考官提问中文", html().includes('class="word-row-zh"'));
 
 if (listeners.input) {
   els.wordSearch.value = "apple";
@@ -246,4 +264,4 @@ if (listeners.keydown) {
 const failed = checks.filter(c => !c.ok);
 console.log(`\n共 ${checks.length} 项检查，失败 ${failed.length} 项。`);
 if (failed.length) process.exit(1);
-console.log("✅ 冒烟测试通过：所有视图与游戏循环、口语对话气泡、难度筛选、搜索、分页均可正常运行。");
+console.log("✅ 冒烟测试通过：所有视图与游戏循环、考官提问中英双语气泡、难度筛选、搜索、分页均可正常运行。");

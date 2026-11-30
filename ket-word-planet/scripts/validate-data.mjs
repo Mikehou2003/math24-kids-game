@@ -1,8 +1,9 @@
 /* 词库体检：node scripts/validate-data.mjs
  * -------------------------------------------------------------------------
  * 针对 2,552 词 + KET 口语情景对话：检查字段完整、分类/难度/环节/场景合法、
- * 考官提问不泄题、考生回答里能定位到 say 并挖出空（整词查找兼容短语/标点/重音）、
- * 句末标点、词条与 say 不含会破坏页面的字符、无重复，并打印完整构成统计。
+ * 考官提问不泄题、考官提问中文翻译 qzh 齐全且为中文、考生回答里能定位到 say 并挖出空
+ * （整词查找兼容短语/标点/重音）、句末标点、词条与 say 不含会破坏页面的字符、无重复，
+ * 并打印完整构成统计。
  * 词库由 scripts/build-words.mjs 生成；改词请改生成脚本，不要手改 words.js。
  * ------------------------------------------------------------------------- */
 import fs from "node:fs";
@@ -25,6 +26,7 @@ const PARTS = new Set(["Part 1", "Part 2"]);
 const SRCS = new Set(["2000", "official", "both", "core"]);
 const seen = new Set();
 const seenNorm = new Set();
+const qZhMap = new Map();   // 英文提问 -> 中文翻译，用于校验一致性
 const norm = s => String(s).toLowerCase().trim().replace(/\s+/g, " ");
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -42,7 +44,7 @@ function locate(text, say) {
 
 const stat = {
   level: {}, src: {}, part: {}, scene: {},
-  ipa: 0, col: 0, ex: 0, topic: 0, core: 0,
+  ipa: 0, col: 0, ex: 0, topic: 0, core: 0, qzh: 0,
   phrase: 0, special: 0, sayDiff: 0,
   lenSum: 0, lenMax: 0, lenMaxW: "", longSentence: 0, usSpell: 0
 };
@@ -62,7 +64,7 @@ for (const c of cats) {
 
 for (const w of words) {
   const tag = w.w || "(空词条)";
-  for (const k of ["w", "zh", "cat", "emoji", "q", "s", "szh", "part", "scene", "say", "level"]) {
+  for (const k of ["w", "zh", "cat", "emoji", "q", "qzh", "s", "szh", "part", "scene", "say", "level"]) {
     if (!w[k]) errors.push(`${tag}: 缺字段 ${k}`);
   }
   if (!w.w) continue;
@@ -99,6 +101,19 @@ for (const w of words) {
   if (w.core) stat.core++;
   if (w.say && w.say !== w.w) stat.sayDiff++;
   if (/\b(color|favorite|meter|neighbor|math|cookies)\b/i.test(w.w)) stat.usSpell++;
+
+  /* 考官提问的中文翻译 qzh：必须有中文、无英文残留/占位符、同一英文提问中文一致 */
+  if (w.qzh) {
+    stat.qzh++;
+    if (!/[\u4e00-\u9fff]/.test(w.qzh)) errors.push(`${tag}: qzh 不含中文 → ${w.qzh}`);
+    if (/undefined|NaN|\{\w+\}|[A-Za-z]/.test(w.qzh)) errors.push(`${tag}: qzh 含英文残留或占位符 → ${w.qzh}`);
+    if (w.q) {
+      if (qZhMap.has(w.q) && qZhMap.get(w.q) !== w.qzh) {
+        errors.push(`${tag}: 同一英文提问出现不同中文 → ${w.q} / ${w.qzh} vs ${qZhMap.get(w.q)}`);
+      }
+      qZhMap.set(w.q, w.qzh);
+    }
+  }
 
   /* 口语对话三要素：提问 / 回答 / 场景 */
   if (w.q && w.say) {
@@ -137,6 +152,7 @@ console.log(`来源：2000 ${stat.src["2000"] || 0} · official ${stat.src.offic
 console.log(`口语环节：Part 1 ${stat.part["Part 1"] || 0} · Part 2 ${stat.part["Part 2"] || 0}`);
 console.log(`话题场景：${Object.entries(stat.scene).map(([k, v]) => k + " " + v).join(" · ")}`);
 console.log(`元信息：英式音标 ${stat.ipa} · 常见搭配 ${stat.col} · 官方示例 ${stat.ex} · 官方主题 ${stat.topic} · 手写精讲 ${stat.core}`);
+console.log(`中文提问：${p(stat.qzh)} 词条带 qzh · ${qZhMap.size} 种不同英文提问均有一致中文翻译`);
 console.log(`词条形态：多词短语/固定搭配 ${p(stat.phrase)} · 含标点或重音字符 ${stat.special} · say 与词条不同 ${stat.sayDiff}`);
 console.log(`口语回答：平均 ${(stat.lenSum / words.length).toFixed(1)} 词 · 最长 ${stat.lenMax} 词（${stat.lenMaxW}）· 超过 22 词 ${stat.longSentence} 条`);
 console.log(`拼写提示：词条含疑似美式拼写 ${stat.usSpell} 个（词表来自官方/教辅原文，不判错，仅供老师核对）`);
@@ -153,4 +169,4 @@ if (errors.length) {
   if (errors.length > 30) console.error(`  … 另有 ${errors.length - 30} 个问题`);
   process.exit(1);
 }
-console.log("\n✅ 全部通过：字段、分类、难度、环节、场景、考官提问不泄题、回答含目标词且可挖空、句末标点、无重复。");
+console.log("\n✅ 全部通过：字段（含 qzh 中文提问）、分类、难度、环节、场景、考官提问不泄题且中文一致、回答含目标词且可挖空、句末标点、无重复。");

@@ -172,7 +172,7 @@
     return `
       <section class="hero">
         <h1>${KET_WORDS.length.toLocaleString()} 个 KET 单词，一起闯关！</h1>
-        <p>🔊 2,552 词来自 KET 2000 表 + 剑桥 A2 Key 官方表。<b>每个词都是一段 KET 口语实战对话</b>——考官怎么问、你用完整句怎么答，全部标准英式发音。先听问答、再开口跟读、最后玩游戏把它「拽」出来。</p>
+        <p>🔊 2,552 词来自 KET 2000 表 + 剑桥 A2 Key 官方表。<b>每个词都是一段 KET 口语实战对话</b>——考官怎么问（配中文翻译）、你用完整句怎么答，全部标准英式发音。先听问答、再开口跟读、最后玩游戏把它「拽」出来。</p>
         <button class="btn" data-action="start-game" data-game="daily">⭐ 开始今天的挑战</button>
         <div class="hero-emoji">🚀</div>
       </section>
@@ -278,6 +278,7 @@
           <div class="bubble bubble--examiner">
             <div class="bubble-who">🎙️ 考官 / 同伴</div>
             <div class="bubble-text">${esc(w.q)}</div>
+            ${w.qzh ? `<div class="bubble-zh">${esc(w.qzh)}</div>` : ""}
           </div>
           <div class="bubble bubble--candidate">
             <div class="bubble-who">🧒 你（考生）</div>
@@ -339,6 +340,7 @@
              <div class="bubble bubble--examiner bubble--compact">
                <div class="bubble-who">🎙️ 考官 / 同伴</div>
                <div class="bubble-text">${esc(q.prompt)}</div>
+               ${q.promptZh ? `<div class="bubble-zh">${esc(q.promptZh)}</div>` : ""}
              </div>
            </div>
            <div class="candidate-tag">🧒 你（考生）应该这样回答：</div>` : ""}
@@ -645,7 +647,8 @@
       if (!q) return true;
       return w.w.toLowerCase().includes(q) || w.zh.includes(q) ||
              (w.topic && w.topic.includes(q)) || (w.col && w.col.toLowerCase().includes(q)) ||
-             (w.scene && w.scene.includes(q)) || (w.q && w.q.toLowerCase().includes(q));
+             (w.scene && w.scene.includes(q)) || (w.q && w.q.toLowerCase().includes(q)) ||
+             (w.qzh && w.qzh.includes(q));
     });
     const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     if (state.wordPage > pages) state.wordPage = pages;
@@ -657,6 +660,7 @@
           <div class="word-row-main">${esc(w.w)} <span class="word-tag">${esc(w.level)}</span>
             <span style="font-size:12px;color:var(--muted)">${esc(w.zh)}</span></div>
           <div class="word-row-sub">${w.ipa ? esc(w.ipa) + " · " : ""}<span class="word-part">${esc(w.part)} · ${esc(w.scene)}</span> ${esc(w.s)}</div>
+          ${w.qzh ? `<div class="word-row-zh">🎙️ ${esc(w.qzh)}</div>` : ""}
         </div>
         <button class="mini-speak" data-say="${esc(w.w)}" data-kind="word" title="英式发音">🔊</button>
       </div>`).join("") || `<div class="muted" style="padding:20px">没有找到匹配的词，换个关键词试试 🔍</div>`;
@@ -802,8 +806,8 @@
         <h3>KET 口语情景：每个词都是一段实战对话</h3>
         <p>依据 Cambridge English《A2 Key for Schools Speaking test》官方题型（8–10 分钟、2 名考生 + 2 名考官）：<b>Part 1</b> 考官问日常生活、爱好、过去经历与未来计划，并有 "Tell me something about …" 长回答题；<b>Part 2</b> 两人围绕同一话题的五张图片讨论，考官问 "Do you like these …? Say why or why not."，再问最喜欢哪一个。官方评分明确要求<b>用完整句回答并给出理由</b>，不要只蹦单词。</p>
         <ul>
-          <li>每个词都有 <code>q</code>（考官/同伴提问，官方问法）与 <code>s</code>（考生回答，含目标词、带理由），并标注 <code>part</code>（Part 1 / Part 2）和 <code>scene</code>（话题场景）。</li>
-          <li>学习卡用两个气泡把问答读出来，可分别点「🎙️ 听考官提问」「💬 听考生回答」「🗣️ 跟我读」；句子填空题先把提问摆在题面上，再挖掉回答里的词。</li>
+          <li>每个词都有 <code>q</code>（考官/同伴提问，官方问法）、<code>qzh</code>（提问的中文翻译）与 <code>s</code>（考生回答，含目标词、带理由），并标注 <code>part</code>（Part 1 / Part 2）和 <code>scene</code>（话题场景）。<b>英文提问下面直接跟着中文</b>，孩子和家长一眼看懂考官在问什么。</li>
+          <li>学习卡用两个气泡把问答读出来（考官气泡同时显示中文翻译），可分别点「🎙️ 听考官提问」「💬 听考生回答」「🗣️ 跟我读」；句子填空题先把中英双语提问摆在题面上，再挖掉回答里的词；词库页每行也标出考官问的中文。</li>
           <li>120 个精讲词保留手写真实情境句，按句式配「看图说话 / 课堂用语 / 考官问答」提问；缩写（a.m.）、感叹应答语（Guess what?）、短语动词（look after）都有专门模板，不会套出病句。</li>
           <li>带括号或斜杠的词条（如 mobile (phone)）在口语里说作 <code>say</code> 字段；学习卡会提示「口语里说作 …」，挖空与高亮也按 <code>say</code> 定位。</li>
         </ul>

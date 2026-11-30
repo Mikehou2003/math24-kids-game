@@ -65,7 +65,7 @@ const Games = (() => {
     const opts = shuffle([word].concat(distractors(word, all, 3)));
     const answer = opts.findIndex(x => x.w === word.w);
     const say = word.say || word.w;
-    const scene = { prompt: word.q, part: word.part, scene: word.scene, say };
+    const scene = { prompt: word.q, promptZh: word.qzh, part: word.part, scene: word.scene, say };
 
     if (type === "listen") {
       return {
