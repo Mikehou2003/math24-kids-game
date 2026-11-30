@@ -12,6 +12,7 @@ import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SEMANTIC_FIX, NEGATIVE_RE } from "./semantic-fix.mjs";
+import { auditAll } from "./semantic-audit.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const code = fs.readFileSync(path.join(root, "data/words.js"), "utf8");
@@ -122,12 +123,19 @@ for (const w of words) {
     }
   }
 
-  /* 考生回答的中文句意翻译 ansZh：必须是纯中文，不含场景前缀 / 词义括注 / 英文残留 */
+  /* 考生回答的中文句意翻译 ansZh：必须是纯中文，不含场景前缀 / 词义括注 / 英文残留。
+     例外：词条本身自带的英文缩写（DVD / T-shirt / DVD player / PC / IT …）
+     出现在中文里是标准中文表达（「T恤衫」「DVD 播放机」），予以放行；
+     其余任何英文字母仍一律拦截。 */
   if (w.ansZh) {
     stat.ansZh++;
     if (!/[\u4e00-\u9fff]/.test(w.ansZh)) errors.push(`${tag}: ansZh 不含中文 → ${w.ansZh}`);
-    if (/【|】|undefined|NaN|\{\w+\}|[A-Za-z]/.test(w.ansZh))
-      errors.push(`${tag}: ansZh 含场景前缀/词义括注/英文残留 → ${w.ansZh}`);
+    if (/【|】|undefined|NaN|\{\w+\}/.test(w.ansZh))
+      errors.push(`${tag}: ansZh 含场景前缀/词义括注/占位符 → ${w.ansZh}`);
+    const latin = (w.ansZh.match(/[A-Za-z]+/g) || []);
+    const inWord = String(w.w || "").toLowerCase();
+    const stray = latin.filter(x => !inWord.includes(x.toLowerCase()));
+    if (stray.length) errors.push(`${tag}: ansZh 含词条外的英文残留 → ${w.ansZh}（${stray.join(",")}）`);
   }
 
   /* 语义安全：中文释义为负面语义的词，回答里绝不能出现「喜欢 / 想试试」句式 */
@@ -166,6 +174,14 @@ for (const w of words) {
     }
   }
 }
+
+/* ---------- 共享语义安全断言（与 build-words.mjs 构建期同一套规则）----------
+ * 四轮全库审查锁定的荒谬句 / 病句 / 答非所问 / 不适龄模式，逐词复核。 */
+const audit = auditAll(words);
+for (const p of audit.problems) {
+  for (const issue of p.issues) errors.push(`语义安全 · ${p.w}: ${issue}`);
+}
+console.log(`共享语义审计：${words.length} 词逐条复核 · 命中问题 ${audit.total} 条`);
 
 /* ---------- 语义安全改写表：逐条确认真的写进了词库 ---------- */
 const byKey = new Map(words.map(w => [normKey(w.w), w]));

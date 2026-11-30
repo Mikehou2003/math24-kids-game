@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SEMANTIC_FIX, NEGATIVE_RE } from "./semantic-fix.mjs";
+import { auditAll } from "./semantic-audit.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const A = JSON.parse(fs.readFileSync(path.join(ROOT, "data/source/ket2000.json"), "utf8"));
@@ -84,6 +85,9 @@ const SCENES = {
  * ========================================================================= */
 const T = (q, s, part, zh) => ({ q, s, part, zh });
 
+/* {t} = 中文词义槽（取第一个义项）。双模型复核发现旧模板中文一律说「它 / 这么做 / 很不错」，
+   约 400 条翻译丢了目标词义，甚至出现「英文否定、中文肯定」直接教反的情况。
+   现在让中文句意翻译包含词义，英文否定词（never / hardly / seldom）也能与中文一致。 */
 const TEMPLATES = {
   /* 名词 / 名词短语：Part 2 五图讨论「最喜欢哪一个」最贴合，语法也最安全 */
   /* {d} = 限定词槽：单数可数名词用 the（对应 Part 2 指着图片说 I like the trumpet），
@@ -91,98 +95,99 @@ const TEMPLATES = {
   noun: [
     T("Tell me something about {p1}.",
       "I really like {d}{w}, because there's always something new to enjoy.", "Part 1",
-      "【{scene} · {part} 长回答】我特别喜欢它，因为总能发现有意思的地方。（{m}）"),
+      "【{scene} · {part} 长回答】我特别喜欢{t}，因为总能发现有意思的地方。（{m}）"),
     T("Do you like {things}? Say why or why not.",
       "Yes, I like {d}{w} very much, and my family does too.", "Part 2",
-      "【{scene} · {part} 看图讨论】喜欢，我特别喜欢它，家人也一样。（{m}）"),
+      "【{scene} · {part} 看图讨论】喜欢，我特别喜欢{t}，家人也一样。（{m}）"),
     T("Which one do you like best? Say why.",
       "My favourite one is {d}{w}, without a doubt.", "Part 2",
-      "【{scene} · {part} 选一个并说理由】我最喜欢这个，毫无疑问。（{m}）"),
+      "【{scene} · {part} 选一个并说理由】我最喜欢{t}，毫无疑问。（{m}）"),
     T("Tell me something about {p1}.",
       "I think {d}{w} would be a good choice, and my friends agree.", "Part 1",
-      "【{scene} · {part} 长回答】我觉得这是个好选择，朋友们也这么想。（{m}）"),
+      "【{scene} · {part} 长回答】我觉得{t}是个好选择，朋友们也这么想。（{m}）"),
     T("Which of these do you prefer? Say why.",
       "I'd choose {d}{w} — I've always liked that kind of thing.", "Part 2",
-      "【{scene} · {part} 比较与选择】我会选这个，我一直喜欢这类东西。（{m}）"),
+      "【{scene} · {part} 比较与选择】我会选{t}，我一直喜欢这类东西。（{m}）"),
     T("Tell me something about {p1}.",
       "I like {d}{w} a lot, and so do my friends.", "Part 1",
-      "【{scene} · {part} 长回答】我很喜欢它，朋友们也都喜欢。（{m}）")
+      "【{scene} · {part} 长回答】我很喜欢{t}，朋友们也都喜欢。（{m}）")
   ],
 
   /* 动词：like to + V、usually + V、decided to + V，结构对任何原形动词都成立 */
   verb: [
     T("Tell me something about {p1}.",
       "I like to {w} because it's fun and relaxing.", "Part 1",
-      "【{scene} · {part} 长回答】我喜欢这么做，因为好玩又放松。（{m}）"),
+      "【{scene} · {part} 长回答】我喜欢{t}，因为好玩又放松。（{m}）"),
     T("What do you usually do at weekends?",
       "I usually {w} at weekends, and I really enjoy it.", "Part 1",
-      "【{scene} · {part} 日常问答】周末我通常这么做，特别喜欢。（{m}）"),
+      "【{scene} · {part} 日常问答】周末我通常会{t}，特别喜欢。（{m}）"),
     T("Tell me something about what you did last weekend.",
       "Last Saturday I decided to {w} with my family.", "Part 1",
-      "【{scene} · {part} 谈过去经历】上周六我决定和家人一起做。（{m}）"),
+      "【{scene} · {part} 谈过去经历】上周六我决定和家人一起{t}。（{m}）"),
     T("Would you like to try a new activity?",
       "Yes, I'd like to {w} one day, because it sounds exciting.", "Part 1",
-      "【{scene} · {part} 谈未来计划】想，我以后想试试，听起来很带劲。（{m}）"),
+      "【{scene} · {part} 谈未来计划】想，我以后想试试{t}，听起来很带劲。（{m}）"),
     T("Do you like these activities? Say why or why not.",
       "I'd like to {w}, because it looks like fun.", "Part 2",
-      "【{scene} · {part} 看图讨论】我想试试，看起来很好玩。（{m}）"),
+      "【{scene} · {part} 看图讨论】我想试试{t}，看起来很好玩。（{m}）"),
     T("Can you tell me about your hobbies?",
       "I can {w} quite well, and I do it every week.", "Part 1",
-      "【{scene} · {part} 谈爱好】我做得挺好，每周都做。（{m}）")
+      "【{scene} · {part} 谈爱好】我每周都会{t}，做得挺好。（{m}）")
   ],
 
   /* 短语动词：及物性不一，统一用「like to + 原形」保证结构正确 */
   phrv: [
     T("Tell me something about {p1}.",
       "I like to {w} at weekends, and it's always fun.", "Part 1",
-      "【{scene} · {part} 长回答】我周末喜欢这么做，总是很好玩。（{m}：固定搭配，按课本搭配记）"),
+      "【{scene} · {part} 长回答】我周末喜欢用「{t}」这个搭配，总是很好玩。（{m}：固定搭配，按课本搭配记）"),
     T("What do you usually do at weekends?",
       "I usually {w} at weekends, and I really enjoy it.", "Part 1",
-      "【{scene} · {part} 日常问答】我周末通常这么做，很享受。（{m}：固定搭配，按课本搭配记）"),
+      "【{scene} · {part} 日常问答】周末我通常用「{t}」这个搭配，很享受。（{m}：固定搭配，按课本搭配记）"),
     T("Would you like to try a new activity?",
       "Yes, I'd like to {w} more often, because it's good fun.", "Part 1",
-      "【{scene} · {part} 谈未来计划】想，我想多练习，挺好玩的。（{m}：固定搭配，按课本搭配记）")
+      "【{scene} · {part} 谈未来计划】想，我想多练习「{t}」这个搭配，挺好玩的。（{m}：固定搭配，按课本搭配记）")
   ],
 
-  /* 形容词：I think it's … / I feel … / because … */
+  /* 形容词：I think it's … / I feel … / because …
+     双模型复核后删除两条会造病句的模板：
+       - "It was {w}, and we had a really good time." 与 polite / tasty / male 等词搭配荒谬；
+       - "more {w} than the others" 对单音节形容词产生 more warm 这类比较级语法错。 */
   adj: [
     T("What do you think about this one?",
       "I think it's {w}, because it looks really nice.", "Part 2",
-      "【{scene} · {part} 看图讨论】我觉得它很不错，因为看起来特别好。（{m}）"),
+      "【{scene} · {part} 看图讨论】我觉得它挺{t}的，因为看起来特别好。（{m}）"),
     T("Do you like {things}? Say why or why not.",
       "Yes, I do — I think it's {w} and easy to enjoy.", "Part 2",
-      "【{scene} · {part} 看图讨论】喜欢，我觉得它很好，很容易喜欢上。（{m}）"),
+      "【{scene} · {part} 看图讨论】喜欢，我觉得它挺{t}的，很容易喜欢上。（{m}）"),
     T("Tell me something about {p1}.",
       "I think it's {w}, and that's why I like it.", "Part 1",
-      "【{scene} · {part} 长回答】我觉得它很不错，所以我喜欢。（{m}）"),
+      "【{scene} · {part} 长回答】我觉得它挺{t}的，所以我喜欢。（{m}）"),
     T("Tell me something about {p1}.",
       "For me it's quite {w}, and that's why I like it.", "Part 1",
-      "【{scene} · {part} 长回答】对我来说它挺不错的，所以我喜欢。（{m}）"),
+      "【{scene} · {part} 长回答】对我来说它挺{t}的，所以我喜欢。（{m}）"),
     T("Which one do you like best? Say why.",
-      "I'd choose this one, because it's more {w} than the others.", "Part 2",
-      "【{scene} · {part} 比较与选择】我选这个，因为它比别的更好。（{m}）"),
-    T("What was your weekend like?",
-      "It was {w}, and we had a really good time.", "Part 1",
-      "【{scene} · {part} 谈过去经历】周末很棒，我们玩得很开心。（{m}）")
+      "I'd choose this one, because it's {w}.", "Part 2",
+      "【{scene} · {part} 比较与选择】我选这个，因为它挺{t}的。（{m}）")
   ],
 
-  /* 副词：频率副词放在实义动词前，正是 KET 口语评分看重的句型 */
+  /* 副词：频率副词放在实义动词前，正是 KET 口语评分看重的句型。
+     中文用 {t} 直译该副词，避免 never / hardly / seldom 被译成「常常」直接教反。 */
   adv: [
     T("Tell me something about what you do after school.",
       "I {w} play with my friends in the park.", "Part 1",
-      "【{scene} · {part} 日常问答】放学后我常和朋友们在公园玩。（{m}）"),
+      "【{scene} · {part} 日常问答】放学后我{t}和朋友们在公园玩。（{m}）"),
     T("How often do you go there?",
       "I {w} go there with my family at weekends.", "Part 1",
-      "【{scene} · {part} 频率问答】我周末常和家人去那儿。（{m}）"),
+      "【{scene} · {part} 频率问答】我周末{t}和家人去那儿。（{m}）"),
     T("Do you like it? Say why.",
       "Yes, I like it {w}, because it's fun.", "Part 2",
-      "【{scene} · {part} 看图讨论】我很喜欢它，因为很好玩。（{m}）"),
+      "【{scene} · {part} 看图讨论】是的，我{t}喜欢它，因为很好玩。（{m}）"),
     T("Tell me something about your school day.",
       "I {w} get up at seven and walk to school.", "Part 1",
-      "【{scene} · {part} 长回答】我七点起床，走路去上学。（{m}）"),
+      "【{scene} · {part} 长回答】我{t}七点起床，走路去上学。（{m}）"),
     T("What did you do last weekend?",
       "We {w} went to the park and had a picnic.", "Part 1",
-      "【{scene} · {part} 谈过去经历】我们去了公园野餐。（{m}）")
+      "【{scene} · {part} 谈过去经历】我们{t}去公园野餐。（{m}）")
   ]
 };
 
@@ -370,10 +375,30 @@ const norm = s => String(s || "").toLowerCase()
   .replace(/\s+/g, " ")
   .trim();
 
+/* 源词表个别词条的中文释义被误植或排序不当，导致「英文是打电话、中文却写包围」
+   这类中英完全不对应，或首义项把孩子带向成人场所 / 危险物品。最终双模型复核逐条校正：
+     give somebody a call/ring → 源表沿用了 ring 的「包围；套住；按铃」
+     ID                       → 源表沿用了心理学 id 的「遗传素质；本能冲动」
+     pants                    → 源表分号截断后留下「裤子（美；复数）」的怪写法
+     disco                    → 首义项「夜总会」不适龄，改为「迪斯科音乐」
+     match                    → 首义项「火柴」被写成「最爱」，把「比赛」调到首位
+     dressed                  → 源表混入「去内脏及分割加工好的（特指动物」且括号未闭合
+   key 用与 SEMANTIC_FIX 相同的 norm(w) 结果。 */
+const ZH_OVERRIDE = {
+  "give somebody a call/ring": "给某人打电话",
+  "id": "身份证明；证件",
+  "pants": "裤子（美式英语，常用复数）",
+  "disco": "迪斯科音乐；迪斯科舞会",
+  "match": "比赛；火柴",
+  "dressed": "穿好衣服的；打扮好的"
+};
+const meaningOf = (w, raw) => ZH_OVERRIDE[norm(w)] || cleanZh(raw);
+
 function cleanZh(raw) {
   if (!raw) return "KET 词汇";
   let t = String(raw).split(/[\r\n]/)[0].trim();
   t = t.replace(/^(?:\s*[a-z]+\.\s*(?:\/\s*[a-z]+\.\s*)?){1,4}/i, "");
+  t = t.replace(/\[[^\]]*\]/g, "");              // 去掉 [体] / [电] 这类学科标签
   t = t.replace(/\s+/g, " ").replace(/[,，]/g, "；").replace(/[;；]{2,}/g, "；").trim();
   const parts = t.split(/[；;]/).filter(Boolean).slice(0, 3);
   t = parts.join("；");
@@ -446,11 +471,11 @@ const Q_ZH = {
   "Do you like these activities? Say why or why not.": "你喜欢这些活动吗？说说为什么喜欢或不喜欢。",
   "Do you like these everyday things? Say why or why not.": "你喜欢这些日常用品吗？说说为什么喜欢或不喜欢。",
   "Do you like these places? Say why or why not.": "你喜欢这些地方吗？说说为什么喜欢或不喜欢。",
-  "Do you like these things to buy? Say why or why not.": "这些东西你想买吗？说说为什么想买或不想买。",
+  "Do you like these things to buy? Say why or why not.": "你喜欢这些东西吗？说说为什么想买或不想买。",
   "Do you like these kinds of food? Say why or why not.": "你喜欢这几种食物吗？说说为什么喜欢或不喜欢。",
   "Do you like these free-time activities? Say why or why not.": "你喜欢这些课余活动吗？说说为什么喜欢或不喜欢。",
   "Do you like these school activities? Say why or why not.": "你喜欢这些校园活动吗？说说为什么喜欢或不喜欢。",
-  "Do you like these feelings? Say why or why not.": "这些感受你有过吗？说说为什么。",
+  "Do you like these feelings? Say why or why not.": "你喜欢这些感受吗？说说为什么喜欢或不喜欢。",
   "Do you like these things in a home? Say why or why not.": "你喜欢家里的这些东西吗？说说为什么喜欢或不喜欢。",
   "Do you like these people? Say why or why not.": "你喜欢这些人吗？说说为什么喜欢或不喜欢。",
 
@@ -492,6 +517,7 @@ const Q_ZH = {
   "Tell me something about your teacher.": "跟我说说你的老师吧。",
   "Tell me something about your English teacher.": "跟我说说你的英语老师吧。",
   "Tell me something about your favourite sport.": "跟我说说你最喜欢的运动吧。",
+  "Tell me something about your plans for the future.": "跟我说说你未来的打算吧。",
   "Tell me something about your favourite film.": "跟我说说你最喜欢的电影吧。",
   "Tell me something about your journey to school.": "跟我说说你上学的路程吧。",
 
@@ -563,6 +589,22 @@ function pureZh(tplZh) {
     .replace(/（\{m\}[^）]*）\s*$/, "")
     .trim();
 }
+
+/* 中文词义槽 {t}：取第一个义项（cleanZh 用「；」连接多个义项），去掉截断省略号。
+   让模板中文句意翻译包含目标词义，而不是一律说「它 / 这么做 / 很不错」。 */
+function zhTerm(zh) {
+  return String(zh || "")
+    .split(/[；;]/)[0]
+    .replace(/[（(][^）)]*[）)]/g, "")   // 去掉「（不可数）」这类语法括注
+    .replace(/[（(].*$/, "")            // 去掉被分号截断后残留的未闭合左括号（裤子（美）
+    .replace(/的$/, "")                  // 避免「挺美丽的的」
+    .replace(/…$/, "").trim() || "它";
+}
+
+/* 「身体与感受」岛里并非所有词都是情绪词（beard / hair / leg / tall …）。
+   这些词已由 SEMANTIC_FIX 逐条配好真实语境句与贴切的考官提问；
+   未来若新增词仍被问「说说你的感受」却答非所问，
+   scripts/semantic-audit.mjs 的 FEEL_Q_RE + FEEL_OK_RE 会在构建期直接拦截。 */
 
 /* 不可数 / 运动 / 动名词：不加 the，也不能用 it 回指 */
 const BARE_UNCOUNT = new Set([
@@ -661,8 +703,9 @@ function makeDialogue(w, zh, pos, catId, core) {
     q = fill(t.q, sc);
     s = t.s.replace(/\{d\}/g, isBare(say) ? "" : "the ").replace(/\{w\}/g, say);
     part = t.part;
-    szh = t.zh.replace(/\{scene\}/g, sc.cn).replace(/\{part\}/g, part).replace(/\{m\}/g, zh);
-    ansZh = pureZh(t.zh);
+    szh = t.zh.replace(/\{scene\}/g, sc.cn).replace(/\{part\}/g, part)
+              .replace(/\{m\}/g, zh).replace(/\{t\}/g, zhTerm(zh));
+    ansZh = pureZh(t.zh).replace(/\{m\}/g, zh).replace(/\{t\}/g, zhTerm(zh));
   }
 
   s = s.trim().replace(/^([a-z])/, c => c.toUpperCase());
@@ -716,7 +759,7 @@ for (const e of A.word_entries) {
   if (!w) continue;
   const k = norm(w);
   const cat = THEME2ID.get(e.theme) || "m10";
-  const zh = cleanZh(e.meaning);
+  const zh = meaningOf(w, e.meaning);
   const pos = posShort(e.pos);
   const d = makeDialogue(w, zh, pos, cat, null);
   const off = OFFICIAL.get(k);
@@ -740,7 +783,7 @@ for (const e of B.word_entries) {
   const k = norm(w);
   if (words.has(k)) continue;
   officialOnly++;
-  const zh = cleanZh(e.meaning);
+  const zh = meaningOf(w, e.meaning);
   const cat = TOPIC2ID[TOPIC_OF.get(k)] || "m11";
   const pos = posShort(e.pos);
   const d = makeDialogue(w, zh, pos, cat, null);
@@ -776,17 +819,19 @@ for (const c of CORE) {
 const list = [...words.values()].sort((a, b) => a.w.localeCompare(b.w, "en"));
 
 /* ---------- 语义安全网（构建期硬断言）----------
- * 中文释义命中负面 / 成人 / 危险 / 疾病 / 情绪特征的词，回答里绝不允许再出现
- * 「I like / I'd like to / my favourite / sounds exciting」这类喜好表达。
- * 未来词表若扩充出漏网词，直接终止构建，强制补写 scripts/semantic-fix.mjs，
- * 保证永远不会再生成「喜欢受伤 / 喜欢污染」这类句子。 */
-const LIKE_RE = /\b(?:I really like|I like|I'd like to|I would like to|My favourite|I enjoy|I'd choose|I love|I've always liked)\b|sounds exciting|good fun|fun and relaxing|easy to enjoy/i;
-const unsafe = list.filter(x => NEGATIVE_RE.test(x.zh || "") && LIKE_RE.test(x.s || ""));
-if (unsafe.length) {
-  console.error("✗ 语义安全检查未通过：以下词中文为负面语义，但回答仍在使用喜好句，请补写 scripts/semantic-fix.mjs：");
-  unsafe.forEach(x => console.error("   ", x.w, "|", x.zh, "|", x.s));
-  throw new Error(`语义安全改写表缺少 ${unsafe.length} 条`);
+ * 四轮全库审查（含两轮双模型独立通读）发现的所有荒谬句 / 病句 / 答非所问 /
+ * 不适龄模式，统一固化在 scripts/semantic-audit.mjs，由本脚本与
+ * scripts/validate-data.mjs 共用同一套规则。任何一条命中都直接终止构建，
+ * 强制补写 scripts/semantic-fix.mjs，保证永远不会再生成「喜欢受伤」「喜欢空气」
+ * 「I usually apply at weekends」这类句子。 */
+const { problems } = auditAll(list);
+if (problems.length) {
+  console.error(`✗ 语义安全 / 病句检查未通过：${problems.length} 个词条命中已固化的问题模式，请补写 scripts/semantic-fix.mjs：`);
+  problems.slice(0, 60).forEach(p => console.error(`   ${p.w}: ${p.issues.join("；")}`));
+  if (problems.length > 60) console.error(`   … 另有 ${problems.length - 60} 个词条`);
+  throw new Error(`语义安全断言失败：${problems.length} 个词条`);
 }
+const unsafe = { length: 0 }, broken = { length: 0 };  // 兼容下方统计输出
 
 const header = `/* =========================================================================
  * KET 单词星球 · 词库（自动生成，请勿手工编辑）
@@ -845,4 +890,4 @@ console.log("  功能词/感叹语/缩写手写句命中:", fixHits,
             "| 提问泄题:", leak);
 console.log("  语义安全改写命中:", semHits,
             "| ansZh 考生纯中文翻译:", list.filter(x => x.ansZh).length,
-            "| 语义安全违规:", unsafe.length);
+            "| 语义安全违规:", unsafe.length, "| 病句:", broken.length);

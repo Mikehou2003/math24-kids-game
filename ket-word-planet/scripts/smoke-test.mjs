@@ -11,6 +11,7 @@ import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SEMANTIC_FIX, NEGATIVE_RE } from "./semantic-fix.mjs";
+import { auditAll } from "./semantic-audit.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -161,8 +162,16 @@ check("词库 · 场景问法来自官方题型",
 // 0b. 考生回答中文翻译（ansZh）与语义安全（第五阶段）
 check("词库 · 全部词条有考生回答中文翻译 ansZh",
       words.every(w => w.ansZh && /[\u4e00-\u9fff]/.test(w.ansZh)));
+// 词条自带英文缩写（DVD / T-shirt / PC …）出现在中文里是标准中文表达，允许；其余英文字母仍拦截
+const strayLatin = w => (String(w.ansZh || "").match(/[A-Za-z]+/g) || [])
+  .filter(x => !String(w.w || "").toLowerCase().includes(x.toLowerCase()));
 check("词库 · ansZh 是纯中文句意翻译（无场景前缀/词义括注/英文残留）",
-      words.every(w => w.ansZh && !/【|】|undefined|NaN|\{\w+\}|[A-Za-z]/.test(w.ansZh)));
+      words.every(w => w.ansZh && !/【|】|undefined|NaN|\{\w+\}/.test(w.ansZh) && strayLatin(w).length === 0),
+      (words.filter(w => w.ansZh && (/【|】|undefined|NaN|\{\w+\}/.test(w.ansZh) || strayLatin(w).length))
+        .slice(0, 3).map(w => w.w + ": " + w.ansZh).join(" / ")) || "");
+check("词库 · 共享语义审计零命中（与构建期/校验期同规则）",
+      auditAll(words).total === 0,
+      auditAll(words).problems.slice(0, 3).map(p => p.w + ": " + p.issues[0]).join(" / "));
 check("词库 · 语义安全改写表覆盖 200+ 敏感词",
       Object.keys(SEMANTIC_FIX).length >= 200, Object.keys(SEMANTIC_FIX).length + " 条");
 const LIKE_RE = /\b(?:I really like|I like|I'd like to|I would like to|My favourite|I enjoy|I'd choose|I love|I've always liked)\b|sounds exciting|good fun|fun and relaxing|easy to enjoy/i;

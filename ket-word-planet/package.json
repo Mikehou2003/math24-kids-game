@@ -1,13 +1,13 @@
 {
   "name": "ket-word-planet",
-  "version": "2.2.0",
+  "version": "2.4.0",
   "private": true,
-  "description": "给三年级孩子的 KET (A2 Key) 单词游戏：2,552 词完整词库 + KET 口语考场一问一答（中英双语气泡）+ 语义安全积极教育改写 + 分类记忆 + 游戏化间隔重复，全程标准英式 en-GB 发音",
+  "description": "给三年级孩子的 KET (A2 Key) 单词游戏：2,552 词完整词库 + KET 口语考场一问一答（中英双语气泡）+ 五轮双模型终检 864 条语义安全积极教育改写 + 三层共享安全断言 + 分类记忆 + 游戏化间隔重复，全程标准英式 en-GB 发音",
   "scripts": {
     "build": "node scripts/build-words.mjs",
     "validate": "node scripts/validate-data.mjs",
     "test": "node scripts/smoke-test.mjs",
-    "check": "node scripts/validate-data.mjs && node scripts/smoke-test.mjs && node --check data/words.js && node --check js/speech.js && node --check js/store.js && node --check js/games.js && node --check js/app.js && node --check scripts/build-words.mjs && node --check scripts/semantic-fix.mjs && node --check scripts/validate-data.mjs && node --check scripts/smoke-test.mjs"
+    "check": "node scripts/validate-data.mjs && node scripts/smoke-test.mjs && node --check data/words.js && node --check js/speech.js && node --check js/store.js && node --check js/games.js && node --check js/app.js && node --check scripts/build-words.mjs && node --check scripts/semantic-fix.mjs && node --check scripts/semantic-audit.mjs && node --check scripts/validate-data.mjs && node --check scripts/smoke-test.mjs"
   },
   "license": "MIT",
   "keywords": ["KET", "A2-Key", "vocabulary", "kids", "British-English", "en-GB", "spaced-repetition", "game", "2552-words"]
