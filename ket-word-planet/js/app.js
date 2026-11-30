@@ -172,7 +172,7 @@
     return `
       <section class="hero">
         <h1>${KET_WORDS.length.toLocaleString()} 个 KET 单词，一起闯关！</h1>
-        <p>🔊 2,552 词来自 KET 2000 表 + 剑桥 A2 Key 官方表。<b>每个词都是一段 KET 口语实战对话</b>——考官怎么问（配中文翻译）、你用完整句怎么答，全部标准英式发音。先听问答、再开口跟读、最后玩游戏把它「拽」出来。</p>
+        <p>🔊 2,552 词来自 KET 2000 表 + 剑桥 A2 Key 官方表。<b>每个词都是一段 KET 口语实战对话</b>——考官怎么问、你用完整句怎么答，<b>两句英文下面都直接跟着中文翻译</b>，全部标准英式发音。回答按 Cambridge「In Use」教材风格写，真实、合理、对孩子有积极意义。先听问答、再开口跟读、最后玩游戏把它「拽」出来。</p>
         <button class="btn" data-action="start-game" data-game="daily">⭐ 开始今天的挑战</button>
         <div class="hero-emoji">🚀</div>
       </section>
@@ -283,9 +283,9 @@
           <div class="bubble bubble--candidate">
             <div class="bubble-who">🧒 你（考生）</div>
             <div class="bubble-text">${highlight(w.s, w.say || w.w)}</div>
+            ${w.ansZh ? `<div class="bubble-zh">${esc(w.ansZh)}</div>` : ""}
           </div>
         </div>
-        <div class="muted" style="text-align:left;margin-top:8px">${esc(w.szh)}</div>
         ${w.say && w.say !== w.w ? `<div class="say-note">💡 口语里说作 <b>${esc(w.say)}</b>（词表里写作 ${esc(w.w)}）</div>` : ""}
         ${extraRow(w)}
 
@@ -335,17 +335,19 @@
       : `<div class="q-stage">
            ${q.prompt ? `<div class="dialog-head" style="margin:0 0 8px">
              <span class="part-tag">${esc(q.part)}</span><span class="scene-tag">🏷️ ${esc(q.scene)}</span>
-           </div>
+           </div>` : ""}
            <div class="dialog" style="margin:0 0 10px">
-             <div class="bubble bubble--examiner bubble--compact">
+             ${q.prompt ? `<div class="bubble bubble--examiner bubble--compact">
                <div class="bubble-who">🎙️ 考官 / 同伴</div>
                <div class="bubble-text">${esc(q.prompt)}</div>
                ${q.promptZh ? `<div class="bubble-zh">${esc(q.promptZh)}</div>` : ""}
+             </div>` : ""}
+             <div class="bubble bubble--candidate bubble--compact">
+               <div class="bubble-who">🧒 你（考生）应该这样回答：</div>
+               <div class="sentence">${esc(q.gap).replace("______", "<mark>______</mark>")}</div>
+               ${(q.answerZh || q.gapZh) ? `<div class="bubble-zh">${esc(q.answerZh || q.gapZh)}</div>` : ""}
              </div>
            </div>
-           <div class="candidate-tag">🧒 你（考生）应该这样回答：</div>` : ""}
-           <div class="sentence">${esc(q.gap).replace("______", "<mark>______</mark>")}</div>
-           <div class="sentence-zh">${esc(q.gapZh)}</div>
            <button class="btn btn--soft btn--small" data-say="${esc(q.fullSentence)}" data-kind="sentence">🔊 听整句（提示）</button>
          </div>`;
 
@@ -648,7 +650,8 @@
       return w.w.toLowerCase().includes(q) || w.zh.includes(q) ||
              (w.topic && w.topic.includes(q)) || (w.col && w.col.toLowerCase().includes(q)) ||
              (w.scene && w.scene.includes(q)) || (w.q && w.q.toLowerCase().includes(q)) ||
-             (w.qzh && w.qzh.includes(q));
+             (w.qzh && w.qzh.includes(q)) || (w.ansZh && w.ansZh.includes(q)) ||
+             (w.s && w.s.toLowerCase().includes(q));
     });
     const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
     if (state.wordPage > pages) state.wordPage = pages;
@@ -661,6 +664,7 @@
             <span style="font-size:12px;color:var(--muted)">${esc(w.zh)}</span></div>
           <div class="word-row-sub">${w.ipa ? esc(w.ipa) + " · " : ""}<span class="word-part">${esc(w.part)} · ${esc(w.scene)}</span> ${esc(w.s)}</div>
           ${w.qzh ? `<div class="word-row-zh">🎙️ ${esc(w.qzh)}</div>` : ""}
+          ${w.ansZh ? `<div class="word-row-zh word-row-zh--ans">🧒 ${esc(w.ansZh)}</div>` : ""}
         </div>
         <button class="mini-speak" data-say="${esc(w.w)}" data-kind="word" title="英式发音">🔊</button>
       </div>`).join("") || `<div class="muted" style="padding:20px">没有找到匹配的词，换个关键词试试 🔍</div>`;
@@ -806,9 +810,10 @@
         <h3>KET 口语情景：每个词都是一段实战对话</h3>
         <p>依据 Cambridge English《A2 Key for Schools Speaking test》官方题型（8–10 分钟、2 名考生 + 2 名考官）：<b>Part 1</b> 考官问日常生活、爱好、过去经历与未来计划，并有 "Tell me something about …" 长回答题；<b>Part 2</b> 两人围绕同一话题的五张图片讨论，考官问 "Do you like these …? Say why or why not."，再问最喜欢哪一个。官方评分明确要求<b>用完整句回答并给出理由</b>，不要只蹦单词。</p>
         <ul>
-          <li>每个词都有 <code>q</code>（考官/同伴提问，官方问法）、<code>qzh</code>（提问的中文翻译）与 <code>s</code>（考生回答，含目标词、带理由），并标注 <code>part</code>（Part 1 / Part 2）和 <code>scene</code>（话题场景）。<b>英文提问下面直接跟着中文</b>，孩子和家长一眼看懂考官在问什么。</li>
-          <li>学习卡用两个气泡把问答读出来（考官气泡同时显示中文翻译），可分别点「🎙️ 听考官提问」「💬 听考生回答」「🗣️ 跟我读」；句子填空题先把中英双语提问摆在题面上，再挖掉回答里的词；词库页每行也标出考官问的中文。</li>
-          <li>120 个精讲词保留手写真实情境句，按句式配「看图说话 / 课堂用语 / 考官问答」提问；缩写（a.m.）、感叹应答语（Guess what?）、短语动词（look after）都有专门模板，不会套出病句。</li>
+          <li>每个词都有 <code>q</code>（考官/同伴提问，官方问法）、<code>qzh</code>（提问的中文翻译）、<code>s</code>（考生回答，含目标词、带理由）与 <code>ansZh</code>（考生回答的中文句意翻译），并标注 <code>part</code>（Part 1 / Part 2）和 <code>scene</code>（话题场景）。<b>考官与考生两个气泡，都是英文下面直接跟着中文</b>，孩子和家长一眼看懂整段对话。</li>
+          <li>学习卡用两个气泡把问答读出来（两个气泡都中英双语），可分别点「🎙️ 听考官提问」「💬 听考生回答」「🗣️ 跟我读」；句子填空题把考官提问和考生回答都摆成中英双语气泡，再挖掉回答里的词；词库页每行同时标出考官提问与考生回答的中文。</li>
+          <li><b>回答合理、积极、适龄。</b>伤病、危险、成人、情绪、环境类词共 205 条，依据 Cambridge《English Vocabulary in Use》《English Phrasal Verbs in Use》教材例句逐条手写改写（见 <code>scripts/semantic-fix.mjs</code>）：<code>injury</code> 是「踢球前先热身，免得受伤」，<code>kiss</code> 是「上学前亲一下妈妈」，<code>pollution</code> 是「学校附近污染更少，因为很多家庭步行或骑车」。绝不出现「喜欢受伤 / 想试试咳嗽」这类句子；构建时还有语义安全网，负面语义词若再用喜好句会直接终止生成。</li>
+          <li>120 个精讲词保留手写真实情境句（其中 4 个情绪/医疗类词统一走上面的语义安全改写），按句式配「看图说话 / 课堂用语 / 考官问答」提问；缩写（a.m.）、感叹应答语（Guess what?）、短语动词（look after）与 <code>be late for</code> 类短语都有专门句，不会套出「I usually be …」这类病句。</li>
           <li>带括号或斜杠的词条（如 mobile (phone)）在口语里说作 <code>say</code> 字段；学习卡会提示「口语里说作 …」，挖空与高亮也按 <code>say</code> 定位。</li>
         </ul>
 
@@ -836,8 +841,8 @@
         <ul>
           <li><b>分级：</b>A1 809 / A2 1,144 / A2+ 599。首页「🎚️ 难度」可锁定某一级，三年级建议先学 A1；切换后学习卡、游戏出题、词库都跟着变。</li>
           <li><b>元信息：</b>1,723 词带英式音标、499 词带常见搭配、252 词带官方示例，学习卡片上会显示；词库页支持按单词/中文/搭配搜索、按官方主题筛选、分页浏览。</li>
-          <li><b>口语对话如何生成，如实说明：</b>120 个精讲词保留手写真实情境句并配考官提问；其余 2,400+ 词按词性与话题套用 KET 口语功能句型（I usually … / I'd like to … / I think it's … because … / Which one do you like best?），按 Part 1 / Part 2 与场景分类生成。这些是<b>为练习口语表达而设计的应试句型</b>，不是剑桥官方原句；官方搭配与示例原文以 <code>col</code> / <code>ex</code> 单独展示在学习卡上，不伪造中文翻译。</li>
-          <li><b>可复现：</b>原始两份 xlsx 经只读导出为 <code>data/source/*.json</code>，运行 <code>node scripts/build-words.mjs</code> 即重新生成 <code>data/words.js</code>；<code>node scripts/validate-data.mjs</code> 检查每个回答是否真的含目标词、提问是否泄题、Part 与场景是否齐全。</li>
+          <li><b>口语对话如何生成，如实说明：</b>205 个敏感语义词按 Cambridge「In Use」教材例句逐条手写改写；120 个精讲词保留手写真实情境句并配考官提问；其余词按词性与话题套用 KET 口语功能句型（I usually … / I'd like to … / I think it's … because … / Which one do you like best?），按 Part 1 / Part 2 与场景分类生成。这些是<b>为练习口语表达而设计的应试句型</b>，不是剑桥官方原句；官方搭配与示例原文以 <code>col</code> / <code>ex</code> 单独展示在学习卡上，不伪造中文翻译。考生回答的中文是对应英文句子的<b>句意翻译</b>，不是官方译文。</li>
+          <li><b>可复现：</b>原始两份 xlsx 经只读导出为 <code>data/source/*.json</code>，运行 <code>node scripts/build-words.mjs</code> 即重新生成 <code>data/words.js</code>；<code>node scripts/validate-data.mjs</code> 检查每个回答是否真的含目标词、提问是否泄题、中英双语字段是否齐全、负面语义词是否误用喜好句，并专门断言 <code>injury</code> / <code>kiss</code> 等关键词的改写。</li>
         </ul>
       </div>`;
   }

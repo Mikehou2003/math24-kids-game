@@ -18,6 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { SEMANTIC_FIX, NEGATIVE_RE } from "./semantic-fix.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const A = JSON.parse(fs.readFileSync(path.join(ROOT, "data/source/ket2000.json"), "utf8"));
@@ -553,6 +554,16 @@ function fallbackZh(q) {
   return "请回答考官的问题。";
 }
 
+/* 从模板中文提示里提取「纯中文句意翻译」：
+   去掉【场景 · Part】前缀与句末（词义）括注，得到和考官 qzh 一样干净的句子。
+   考生气泡里，中文直接显示在英文回答下面；szh 仍保留场景提示供词库行使用。 */
+function pureZh(tplZh) {
+  return String(tplZh || "")
+    .replace(/^【[^】]*】/, "")
+    .replace(/（\{m\}[^）]*）\s*$/, "")
+    .trim();
+}
+
 /* 不可数 / 运动 / 动名词：不加 the，也不能用 it 回指 */
 const BARE_UNCOUNT = new Set([
   "golf", "tennis", "football", "basketball", "baseball", "volleyball", "rugby", "hockey",
@@ -601,16 +612,27 @@ function ensureNoLeak(q, say, sc, part) {
   return cands.find(x => !re.test(x)) || cands[cands.length - 1];
 }
 
-/** 生成一条 KET 口语情景对话 */
+/** 生成一条 KET 口语情景对话
+ *  优先级：SEMANTIC_FIX（语义安全）> FUNC_FIX（功能词手写句）> core（精讲词手写句）> TEMPLATES
+ *  ansZh = 考生英文回答的纯中文句意翻译（气泡内直接显示在英文下面） */
 function makeDialogue(w, zh, pos, catId, core) {
   const sc = SCENES[catId] || SCENES.m10;
   const key = norm(w);
+  const sem = SEMANTIC_FIX[key];
   const fix = FUNC_FIX[key] || FUNC_FIX[String(w).toLowerCase().trim()];
   const say = (fix && fix.say) || sayForm(w);
-  let q, s, szh, part;
+  let q, s, szh, part, ansZh;
 
-  if (fix) {
+  if (sem) {
+    /* 伤病 / 危险 / 违法 / 成人 / 情绪 / 环境类词：用 Cambridge「In Use」教材风格的
+       真实、具体、第一人称完整句，含目标词、给理由，且对孩子有积极教育意义。
+       绝不出现「I like / I'd like to / my favourite」+ 负面词。 */
+    ({ q, s, part } = sem);
+    ansZh = sem.zh;
+    szh = `【${sc.cn} · ${part}】${sem.zh}`;
+  } else if (fix) {
     ({ q, s, part } = fix);
+    ansZh = fix.zh;
     szh = `【${sc.cn} · ${part}】${fix.zh}`;
   } else if (core && core.s && !/\?$/.test(core.s.trim()) &&
              core.s.toLowerCase().includes(say.toLowerCase())) {
@@ -629,6 +651,7 @@ function makeDialogue(w, zh, pos, catId, core) {
       szh = `【${sc.cn} · Part 1 考官问答】${core.szh || ""}`;
     }
     s = cs;
+    ansZh = String(core.szh || "").replace(/[（(][^）)]*[）)]\s*$/, "").trim();
   } else {
     const g = groupOf(pos, w);
     const pool = TEMPLATES[g] ||
@@ -639,12 +662,13 @@ function makeDialogue(w, zh, pos, catId, core) {
     s = t.s.replace(/\{d\}/g, isBare(say) ? "" : "the ").replace(/\{w\}/g, say);
     part = t.part;
     szh = t.zh.replace(/\{scene\}/g, sc.cn).replace(/\{part\}/g, part).replace(/\{m\}/g, zh);
+    ansZh = pureZh(t.zh);
   }
 
   s = s.trim().replace(/^([a-z])/, c => c.toUpperCase());
   q = ensureNoLeak(q.trim(), say, sc, part);
   const qzh = Q_ZH[q] || fallbackZh(q);
-  return { q, qzh, s, szh, part, scene: sc.cn, say };
+  return { q, qzh, s, szh, ansZh, part, scene: sc.cn, say };
 }
 
 /* ---------- emoji：精讲词原图 + 中文释义关键词 → 兜底用模块图 ---------- */
@@ -698,7 +722,7 @@ for (const e of A.word_entries) {
   const off = OFFICIAL.get(k);
   put(k, {
     w, zh, cat, emoji: emojiFor(w, zh, cat, MODULES.find(m => m.id === cat).emoji),
-    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
+    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, ansZh: d.ansZh, part: d.part, scene: d.scene, say: d.say,
     pos, level: (e.level || "A2").trim(),
     ipa: off ? (off.ipa || "").trim() : "",
     col: (e.collocation || "").trim(),
@@ -722,7 +746,7 @@ for (const e of B.word_entries) {
   const d = makeDialogue(w, zh, pos, cat, null);
   put(k, {
     w, zh, cat, emoji: emojiFor(w, zh, cat, MODULES.find(m => m.id === cat).emoji),
-    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
+    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, ansZh: d.ansZh, part: d.part, scene: d.scene, say: d.say,
     pos, level: "A2",
     ipa: (e.ipa || "").trim(),
     col: "",
@@ -741,7 +765,7 @@ for (const c of CORE) {
   const d = makeDialogue(c.w, c.zh, base.pos || "n.", cat, c);
   words.set(k, {
     w: c.w, zh: c.zh, cat, emoji: c.emoji,
-    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, part: d.part, scene: d.scene, say: d.say,
+    q: d.q, qzh: d.qzh, s: d.s, szh: d.szh, ansZh: d.ansZh, part: d.part, scene: d.scene, say: d.say,
     pos: base.pos || "", level: "A1",
     ipa: base.ipa || "", col: base.col || "", ex: base.ex || "",
     topic: base.topic || "", src: "core", core: true
@@ -750,6 +774,20 @@ for (const c of CORE) {
 
 /* ---------- 输出 ---------- */
 const list = [...words.values()].sort((a, b) => a.w.localeCompare(b.w, "en"));
+
+/* ---------- 语义安全网（构建期硬断言）----------
+ * 中文释义命中负面 / 成人 / 危险 / 疾病 / 情绪特征的词，回答里绝不允许再出现
+ * 「I like / I'd like to / my favourite / sounds exciting」这类喜好表达。
+ * 未来词表若扩充出漏网词，直接终止构建，强制补写 scripts/semantic-fix.mjs，
+ * 保证永远不会再生成「喜欢受伤 / 喜欢污染」这类句子。 */
+const LIKE_RE = /\b(?:I really like|I like|I'd like to|I would like to|My favourite|I enjoy|I'd choose|I love|I've always liked)\b|sounds exciting|good fun|fun and relaxing|easy to enjoy/i;
+const unsafe = list.filter(x => NEGATIVE_RE.test(x.zh || "") && LIKE_RE.test(x.s || ""));
+if (unsafe.length) {
+  console.error("✗ 语义安全检查未通过：以下词中文为负面语义，但回答仍在使用喜好句，请补写 scripts/semantic-fix.mjs：");
+  unsafe.forEach(x => console.error("   ", x.w, "|", x.zh, "|", x.s));
+  throw new Error(`语义安全改写表缺少 ${unsafe.length} 条`);
+}
+
 const header = `/* =========================================================================
  * KET 单词星球 · 词库（自动生成，请勿手工编辑）
  * 生成命令：node scripts/build-words.mjs
@@ -758,7 +796,10 @@ const header = `/* =============================================================
  *
  * 例句 = KET 口语考场一问一答（依据 Cambridge《A2 Key for Schools Speaking test》）：
  *   q 考官/同伴提问（官方问法）/ qzh 考官提问的中文翻译 / s 考生完整回答，含目标词且可挖空
+ *   ansZh 考生回答的纯中文句意翻译（气泡内直接显示在英文下面）
  *   szh 中文场景提示 / part Part 1|Part 2 / scene 话题场景 / say 口语中实际说的形式
+ * 语义安全：负面 / 成人 / 危险 / 疾病 / 情绪类词见 scripts/semantic-fix.mjs，
+ *   依据 Cambridge「In Use」系列教材例句逐条改写，回答合理且对孩子有积极教育意义。
  * w 词条 / zh 中文 / cat 主题模块 / emoji
  * pos 词性 / level 难度 A1|A2|A2+ / ipa 英式音标 / col 常见搭配
  * ex 官方示例 / topic 官方主题 / src 来源 / core 是否手写精讲词
@@ -773,13 +814,14 @@ const wordsJs = "const KET_WORDS = [\n" + list.map(x => "  " + JSON.stringify(x)
 fs.writeFileSync(path.join(ROOT, "data/words.js"), header + catsJs + wordsJs, "utf8");
 
 const byLevel = {}, byCat = {}, bySrc = {}, byPart = {}, byScene = {};
-let fixHits = 0, coreKept = 0, sayDiff = 0, leak = 0, special = 0;
+let fixHits = 0, semHits = 0, coreKept = 0, sayDiff = 0, leak = 0, special = 0;
 for (const x of list) {
   byLevel[x.level] = (byLevel[x.level] || 0) + 1;
   byCat[x.cat] = (byCat[x.cat] || 0) + 1;
   bySrc[x.src] = (bySrc[x.src] || 0) + 1;
   byPart[x.part] = (byPart[x.part] || 0) + 1;
   byScene[x.scene] = (byScene[x.scene] || 0) + 1;
+  if (SEMANTIC_FIX[norm(x.w)]) semHits++;
   if (FUNC_FIX[norm(x.w)] || FUNC_FIX[x.w.toLowerCase().trim()]) fixHits++;
   if (x.core) coreKept++;
   if (x.say !== x.w) sayDiff++;
@@ -801,3 +843,6 @@ console.log("  功能词/感叹语/缩写手写句命中:", fixHits,
             "| 特殊组(感叹/缩写/短语动词):", special,
             "| say 与词条不同:", sayDiff,
             "| 提问泄题:", leak);
+console.log("  语义安全改写命中:", semHits,
+            "| ansZh 考生纯中文翻译:", list.filter(x => x.ansZh).length,
+            "| 语义安全违规:", unsafe.length);

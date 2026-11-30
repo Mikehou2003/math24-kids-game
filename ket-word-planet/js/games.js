@@ -65,7 +65,7 @@ const Games = (() => {
     const opts = shuffle([word].concat(distractors(word, all, 3)));
     const answer = opts.findIndex(x => x.w === word.w);
     const say = word.say || word.w;
-    const scene = { prompt: word.q, promptZh: word.qzh, part: word.part, scene: word.scene, say };
+    const scene = { prompt: word.q, promptZh: word.qzh, answerZh: word.ansZh, part: word.part, scene: word.scene, say };
 
     if (type === "listen") {
       return {
@@ -84,7 +84,7 @@ const Games = (() => {
       title: "📖 KET 口语 · 补全考生的回答",
       tip: "先看考官怎么问，再把考生回答里缺的那个词补回去 · 点 🔊 可听整句英式朗读",
       gap: gap(word.s, say),
-      gapZh: word.szh,
+      gapZh: word.ansZh,
       options: opts.map(o => ({ emoji: "", main: o.w, sub: o.zh })),
       autoSpeak: null,
       fullSentence: word.s,

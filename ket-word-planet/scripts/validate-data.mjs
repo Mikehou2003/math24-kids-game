@@ -1,15 +1,17 @@
 /* 词库体检：node scripts/validate-data.mjs
  * -------------------------------------------------------------------------
  * 针对 2,552 词 + KET 口语情景对话：检查字段完整、分类/难度/环节/场景合法、
- * 考官提问不泄题、考官提问中文翻译 qzh 齐全且为中文、考生回答里能定位到 say 并挖出空
- * （整词查找兼容短语/标点/重音）、句末标点、词条与 say 不含会破坏页面的字符、无重复，
- * 并打印完整构成统计。
+ * 考官提问不泄题、考官提问中文翻译 qzh 与考生回答中文翻译 ansZh 齐全且为纯中文、
+ * 语义安全（负面语义词不得出现喜好句、205 条改写逐条生效）、
+ * 考生回答里能定位到 say 并挖出空（整词查找兼容短语/标点/重音）、句末标点、
+ * 词条与 say 不含会破坏页面的字符、无重复，并打印完整构成统计。
  * 词库由 scripts/build-words.mjs 生成；改词请改生成脚本，不要手改 words.js。
  * ------------------------------------------------------------------------- */
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { SEMANTIC_FIX, NEGATIVE_RE } from "./semantic-fix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const code = fs.readFileSync(path.join(root, "data/words.js"), "utf8");
@@ -28,9 +30,14 @@ const seen = new Set();
 const seenNorm = new Set();
 const qZhMap = new Map();   // 英文提问 -> 中文翻译，用于校验一致性
 const norm = s => String(s).toLowerCase().trim().replace(/\s+/g, " ");
+/* 与 build-words.mjs 的 norm 一致（去括号字符、斜杠归一），用于匹配 SEMANTIC_FIX 的 key */
+const normKey = s => String(s || "").toLowerCase()
+  .replace(/[（）()]/g, "").replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
 const bump = (o, k) => { o[k] = (o[k] || 0) + 1; };
 const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const leakRe = say => new RegExp("(^|[^a-z])" + escRe(say) + "([^a-z]|$)", "i");
+/* 语义安全：中文释义为负面语义的词，回答里不允许出现这些「喜欢/想试试」表达 */
+const LIKE_RE = /\b(?:I really like|I like|I'd like to|I would like to|My favourite|I enjoy|I'd choose|I love|I've always liked)\b|sounds exciting|good fun|fun and relaxing|easy to enjoy/i;
 
 /* 与 Games.findIn 完全一致的定位逻辑：纯字母词先整词匹配，其余字面匹配 */
 function locate(text, say) {
@@ -44,7 +51,7 @@ function locate(text, say) {
 
 const stat = {
   level: {}, src: {}, part: {}, scene: {},
-  ipa: 0, col: 0, ex: 0, topic: 0, core: 0, qzh: 0,
+  ipa: 0, col: 0, ex: 0, topic: 0, core: 0, qzh: 0, ansZh: 0, semFix: 0, unsafe: 0,
   phrase: 0, special: 0, sayDiff: 0,
   lenSum: 0, lenMax: 0, lenMaxW: "", longSentence: 0, usSpell: 0
 };
@@ -64,7 +71,7 @@ for (const c of cats) {
 
 for (const w of words) {
   const tag = w.w || "(空词条)";
-  for (const k of ["w", "zh", "cat", "emoji", "q", "qzh", "s", "szh", "part", "scene", "say", "level"]) {
+  for (const k of ["w", "zh", "cat", "emoji", "q", "qzh", "s", "szh", "ansZh", "part", "scene", "say", "level"]) {
     if (!w[k]) errors.push(`${tag}: 缺字段 ${k}`);
   }
   if (!w.w) continue;
@@ -115,6 +122,21 @@ for (const w of words) {
     }
   }
 
+  /* 考生回答的中文句意翻译 ansZh：必须是纯中文，不含场景前缀 / 词义括注 / 英文残留 */
+  if (w.ansZh) {
+    stat.ansZh++;
+    if (!/[\u4e00-\u9fff]/.test(w.ansZh)) errors.push(`${tag}: ansZh 不含中文 → ${w.ansZh}`);
+    if (/【|】|undefined|NaN|\{\w+\}|[A-Za-z]/.test(w.ansZh))
+      errors.push(`${tag}: ansZh 含场景前缀/词义括注/英文残留 → ${w.ansZh}`);
+  }
+
+  /* 语义安全：中文释义为负面语义的词，回答里绝不能出现「喜欢 / 想试试」句式 */
+  if (SEMANTIC_FIX[normKey(w.w)]) stat.semFix++;
+  if (NEGATIVE_RE.test(w.zh || "") && LIKE_RE.test(w.s || "")) {
+    stat.unsafe++;
+    errors.push(`${tag}: 负面语义「${w.zh}」却用了喜好句 → ${w.s}`);
+  }
+
   /* 口语对话三要素：提问 / 回答 / 场景 */
   if (w.q && w.say) {
     if (!/[.!?…"']$/.test(w.q.trim())) warns.push(`${tag}: 考官提问缺少句末标点 → ${w.q}`);
@@ -145,6 +167,43 @@ for (const w of words) {
   }
 }
 
+/* ---------- 语义安全改写表：逐条确认真的写进了词库 ---------- */
+const byKey = new Map(words.map(w => [normKey(w.w), w]));
+for (const [k, f] of Object.entries(SEMANTIC_FIX)) {
+  const w = byKey.get(k);
+  if (!w) { errors.push(`SEMANTIC_FIX: 键 ${k} 在词库中不存在`); continue; }
+  if (w.s !== f.s) errors.push(`SEMANTIC_FIX: ${k} 的英文回答未写入词库 → ${w.s}`);
+  if (w.ansZh !== f.zh) errors.push(`SEMANTIC_FIX: ${k} 的中文翻译未写入词库 → ${w.ansZh}`);
+  if (w.q !== f.q) errors.push(`SEMANTIC_FIX: ${k} 的考官提问被改写 → ${w.q}`);
+  if (!f.s.toLowerCase().includes(String(w.say || w.w).toLowerCase()))
+    errors.push(`SEMANTIC_FIX: ${k} 的句子里找不到 say「${w.say}」 → ${f.s}`);
+  if (leakRe(String(w.say || w.w)).test(f.q))
+    errors.push(`SEMANTIC_FIX: ${k} 的考官提问泄题 → ${f.q}`);
+  if (!w.qzh || !/[\u4e00-\u9fff]/.test(w.qzh))
+    errors.push(`SEMANTIC_FIX: ${k} 的考官提问缺中文翻译`);
+}
+if (stat.semFix !== Object.keys(SEMANTIC_FIX).length)
+  errors.push(`语义安全改写命中 ${stat.semFix} 条，但表里有 ${Object.keys(SEMANTIC_FIX).length} 条`);
+
+/* ---------- 用户点名的关键词：逐条断言改写结果 ---------- */
+const FIX_ASSERT = [
+  ["injury", "warm up", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["kiss", "mum", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["die", "Plants", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["steal", "wrong", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["alcohol", "still a child", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["headache", "short rest", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["pollute", "walk to school", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["cough", "cover my mouth", /I (really )?like|I'd like|favourite|I enjoy/i],
+  ["be late for", "leave home early", /I usually be/i]
+];
+for (const [word, needle, bad] of FIX_ASSERT) {
+  const w = words.find(x => x.w.toLowerCase() === word);
+  if (!w) { errors.push(`关键词断言: 词库里找不到 ${word}`); continue; }
+  if (!w.s.includes(needle)) errors.push(`关键词断言: ${word} 的回答不是预期改写 → ${w.s}`);
+  if (bad.test(w.s)) errors.push(`关键词断言: ${word} 的回答仍含不合理表达 → ${w.s}`);
+}
+
 const p = n => `${n} (${(n / words.length * 100).toFixed(1)}%)`;
 console.log(`\n词库：${cats.length} 个分类 / ${words.length} 个词条 / ${seen.size} 个不重复词`);
 console.log(`难度：A1 ${stat.level.A1 || 0} · A2 ${stat.level.A2 || 0} · A2+ ${stat.level["A2+"] || 0}`);
@@ -152,7 +211,8 @@ console.log(`来源：2000 ${stat.src["2000"] || 0} · official ${stat.src.offic
 console.log(`口语环节：Part 1 ${stat.part["Part 1"] || 0} · Part 2 ${stat.part["Part 2"] || 0}`);
 console.log(`话题场景：${Object.entries(stat.scene).map(([k, v]) => k + " " + v).join(" · ")}`);
 console.log(`元信息：英式音标 ${stat.ipa} · 常见搭配 ${stat.col} · 官方示例 ${stat.ex} · 官方主题 ${stat.topic} · 手写精讲 ${stat.core}`);
-console.log(`中文提问：${p(stat.qzh)} 词条带 qzh · ${qZhMap.size} 种不同英文提问均有一致中文翻译`);
+console.log(`中文翻译：考官 qzh ${p(stat.qzh)}（${qZhMap.size} 种提问中文一致）· 考生 ansZh ${p(stat.ansZh)}`);
+console.log(`语义安全：改写表 ${Object.keys(SEMANTIC_FIX).length} 条全部生效 ${stat.semFix} 条 · 负面语义喜好句 ${stat.unsafe} 条`);
 console.log(`词条形态：多词短语/固定搭配 ${p(stat.phrase)} · 含标点或重音字符 ${stat.special} · say 与词条不同 ${stat.sayDiff}`);
 console.log(`口语回答：平均 ${(stat.lenSum / words.length).toFixed(1)} 词 · 最长 ${stat.lenMax} 词（${stat.lenMaxW}）· 超过 22 词 ${stat.longSentence} 条`);
 console.log(`拼写提示：词条含疑似美式拼写 ${stat.usSpell} 个（词表来自官方/教辅原文，不判错，仅供老师核对）`);
@@ -169,4 +229,4 @@ if (errors.length) {
   if (errors.length > 30) console.error(`  … 另有 ${errors.length - 30} 个问题`);
   process.exit(1);
 }
-console.log("\n✅ 全部通过：字段（含 qzh 中文提问）、分类、难度、环节、场景、考官提问不泄题且中文一致、回答含目标词且可挖空、句末标点、无重复。");
+console.log("\n✅ 全部通过：字段（含 qzh 考官中文 / ansZh 考生中文）、分类、难度、环节、场景、考官提问不泄题且中文一致、回答含目标词且可挖空、语义安全改写逐条生效、负面词零喜好句、句末标点、无重复。");

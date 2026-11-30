@@ -10,6 +10,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { SEMANTIC_FIX, NEGATIVE_RE } from "./semantic-fix.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -99,6 +100,8 @@ const decode = s => String(s)
   .replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const escRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const leakRe = say => new RegExp("(^|[^a-z])" + escRe(say) + "([^a-z]|$)", "i");
+const normW = s => String(s || "").toLowerCase()
+  .replace(/[（）()]/g, "").replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim();
 
 const checks = [];
 function check(name, cond, extra) {
@@ -155,6 +158,36 @@ check("词库 · 场景问法来自官方题型",
       words.some(w => /Tell me something about/.test(w.q)) &&
       words.some(w => /Say why or why not/.test(w.q)));
 
+// 0b. 考生回答中文翻译（ansZh）与语义安全（第五阶段）
+check("词库 · 全部词条有考生回答中文翻译 ansZh",
+      words.every(w => w.ansZh && /[\u4e00-\u9fff]/.test(w.ansZh)));
+check("词库 · ansZh 是纯中文句意翻译（无场景前缀/词义括注/英文残留）",
+      words.every(w => w.ansZh && !/【|】|undefined|NaN|\{\w+\}|[A-Za-z]/.test(w.ansZh)));
+check("词库 · 语义安全改写表覆盖 200+ 敏感词",
+      Object.keys(SEMANTIC_FIX).length >= 200, Object.keys(SEMANTIC_FIX).length + " 条");
+const LIKE_RE = /\b(?:I really like|I like|I'd like to|I would like to|My favourite|I enjoy|I'd choose|I love|I've always liked)\b|sounds exciting|good fun|fun and relaxing|easy to enjoy/i;
+const unsafeWords = words.filter(w => NEGATIVE_RE.test(w.zh || "") && LIKE_RE.test(w.s || ""));
+check("词库 · 负面语义词零喜好句", unsafeWords.length === 0,
+      unsafeWords.slice(0, 5).map(w => w.w + ": " + w.s).join(" / "));
+const byW = new Map(words.map(w => [w.w.toLowerCase(), w]));
+const safeFix = (word, needle) => {
+  const x = byW.get(word);
+  return !!x && x.s.includes(needle) && !/I (really )?like|I'd like|favourite|I enjoy|I love/i.test(x.s);
+};
+check("语义安全 · injury 改写成运动热身防受伤", safeFix("injury", "warm up"));
+check("语义安全 · kiss 改成儿童家庭亲情", safeFix("kiss", "mum"));
+check("语义安全 · die 改成植物科普", safeFix("die", "Plants"));
+check("语义安全 · steal 改成诚实教育", safeFix("steal", "wrong"));
+check("语义安全 · pollution 改成环保", safeFix("pollution", "pollution"));
+check("语义安全 · cough 改成卫生习惯", safeFix("cough", "cover my mouth"));
+check("语义安全 · be late for 不再有 I usually be 病句",
+      !!byW.get("be late for") && !/I usually be/.test(byW.get("be late for").s));
+check("语义安全 · 改写表逐条生效（s / ansZh 与词库一致）",
+      Object.entries(SEMANTIC_FIX).every(([k, f]) => {
+        const x = words.find(w => normW(w.w) === k);
+        return x && x.s === f.s && x.ansZh === f.zh && x.q === f.q;
+      }));
+
 // 1. 首页
 renderIsClean("首页");
 check("首页 · 含 11 个分类", (html().match(/class="cat-card"/g) || []).length === 11);
@@ -162,6 +195,7 @@ check("首页 · 含 5 个游戏", (html().match(/class="game-card"/g) || []).le
 check("首页 · 显示 2,552 词", /2[,，]?552/.test(html()));
 check("首页 · 4 个难度筛选", (html().match(/data-action="level"/g) || []).length === 4);
 check("首页 · 说明口语实战对话", html().includes("KET 口语实战对话"));
+check("首页 · 说明两句英文都配中文翻译", html().includes("两句英文下面都直接跟着中文翻译"));
 
 // 2. 学习卡片（用真实主题岛 id m3）
 click("open-cat", { cat: "m3" }); renderIsClean("学习卡片");
@@ -170,6 +204,8 @@ check("学习卡片 · 含随机抽卡", html().includes('data-action="study-ran
 check("学习卡片 · 显示考官提问气泡", html().includes('class="bubble bubble--examiner"'));
 check("学习卡片 · 考官气泡含中文翻译 qzh", html().includes('class="bubble-zh"'));
 check("学习卡片 · 显示考生回答气泡", html().includes('class="bubble bubble--candidate"'));
+check("学习卡片 · 考生气泡含中文翻译 ansZh",
+      /class="bubble bubble--candidate"[\s\S]*?class="bubble-zh"/.test(html()));
 check("学习卡片 · 显示 Part 与话题标签",
       html().includes('class="part-tag"') && html().includes('class="scene-tag"'));
 check("学习卡片 · 可分别听提问与回答",
@@ -190,8 +226,11 @@ click("next"); renderIsClean("听音选词·下一题");
 click("start-game", { game: "sentence" }); renderIsClean("句子填空");
 check("句子填空 · 出现挖空", html().includes("<mark>______</mark>"));
 check("句子填空 · 题面显示考官提问",
-      html().includes("bubble--examiner") && /Tell me|Do you|Which|What|How|Would/.test(html()));
-check("句子填空 · 题面显示中文提问", html().includes('class="bubble-zh"'));
+      /class="bubble bubble--examiner[^"]*"[\s\S]*?class="bubble-text">[^<]{10,}/.test(html()));
+check("句子填空 · 考官气泡含中文提问",
+      /class="bubble bubble--examiner[^"]*"[\s\S]*?class="bubble-zh"/.test(html()));
+check("句子填空 · 考生气泡含中文翻译",
+      /class="bubble bubble--candidate[^"]*"[\s\S]*?class="bubble-zh"/.test(html()));
 check("句子填空 · 标注口语环节与场景",
       html().includes("part-tag") && html().includes("scene-tag"));
 
@@ -235,6 +274,7 @@ check("词库 · 每页 ≤ 40 行", (html().match(/class="word-row"/g) || []).l
 check("词库 · 显示总词数", /2[,，]?552/.test(html()));
 check("词库 · 每行标注口语环节与场景", html().includes('class="word-part"'));
 check("词库 · 每行标注考官提问中文", html().includes('class="word-row-zh"'));
+check("词库 · 每行标注考生回答中文", html().includes('class="word-row-zh word-row-zh--ans"'));
 
 if (listeners.input) {
   els.wordSearch.value = "apple";
