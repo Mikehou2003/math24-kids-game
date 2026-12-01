@@ -1,8 +1,8 @@
 {
   "name": "ket-word-planet",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
-  "description": "给三年级孩子的 KET (A2 Key) 单词游戏：2,552 词完整词库 + KET 口语考场一问一答（中英双语气泡）+ 五轮双模型终检 864 条语义安全积极教育改写 + 三层共享安全断言 + 分类记忆 + 游戏化间隔重复，全程标准英式 en-GB 发音",
+  "description": "给三年级孩子的 KET (A2 Key) 单词游戏：2,552 词完整词库 + 用户最终附件全量覆盖的 KET 口语考场一问一答（含最新中英双语气泡）+ 五轮双模型终检历史审查记录 + 三层共享安全断言 + 分类记忆 + 游戏化间隔重复，全程标准英式 en-GB 发音",
   "scripts": {
     "build": "node scripts/build-words.mjs",
     "validate": "node scripts/validate-data.mjs",

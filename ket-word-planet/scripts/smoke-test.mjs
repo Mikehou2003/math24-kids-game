@@ -14,6 +14,7 @@ import { SEMANTIC_FIX, NEGATIVE_RE } from "./semantic-fix.mjs";
 import { auditAll } from "./semantic-audit.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const QA_OVERRIDE = JSON.parse(fs.readFileSync(path.join(root, "data/source/qa-override.json"), "utf8"));
 
 class ClassList {
   constructor() { this.s = new Set(); }
@@ -147,7 +148,7 @@ check("词库 · 全部考官提问有中文翻译 qzh",
 check("词库 · qzh 无英文残留/占位符/undefined",
       words.every(w => !/undefined|NaN|\{\w+\}|[A-Za-z]/.test(w.qzh || "")));
 check("词库 · 同一英文提问中文翻译一致", qzhSame, "存在同 q 不同 qzh");
-check("词库 · 93 种提问逐条有中文",
+check("词库 · 每种考官提问逐条有中文",
       qzhMap.size >= 90 && [...qzhMap.values()].every(v => /[\u4e00-\u9fff]/.test(v || "")),
       "不同提问 " + qzhMap.size + " 种");
 check("词库 · 考官提问零泄题",
@@ -172,7 +173,7 @@ check("词库 · ansZh 是纯中文句意翻译（无场景前缀/词义括注/�
 check("词库 · 共享语义审计零命中（与构建期/校验期同规则）",
       auditAll(words).total === 0,
       auditAll(words).problems.slice(0, 3).map(p => p.w + ": " + p.issues[0]).join(" / "));
-check("词库 · 语义安全改写表覆盖 200+ 敏感词",
+check("词库 · 历史语义安全改写表保留 200+ 条审查记录",
       Object.keys(SEMANTIC_FIX).length >= 200, Object.keys(SEMANTIC_FIX).length + " 条");
 const LIKE_RE = /\b(?:I really like|I like|I'd like to|I would like to|My favourite|I enjoy|I'd choose|I love|I've always liked)\b|sounds exciting|good fun|fun and relaxing|easy to enjoy/i;
 const unsafeWords = words.filter(w => NEGATIVE_RE.test(w.zh || "") && LIKE_RE.test(w.s || ""));
@@ -191,10 +192,10 @@ check("语义安全 · pollution 改成环保", safeFix("pollution", "pollution"
 check("语义安全 · cough 改成卫生习惯", safeFix("cough", "cover my mouth"));
 check("语义安全 · be late for 不再有 I usually be 病句",
       !!byW.get("be late for") && !/I usually be/.test(byW.get("be late for").s));
-check("语义安全 · 改写表逐条生效（s / ansZh 与词库一致）",
-      Object.entries(SEMANTIC_FIX).every(([k, f]) => {
-        const x = words.find(w => normW(w.w) === k);
-        return x && x.s === f.s && x.ansZh === f.zh && x.q === f.q;
+check("最终问答 · 附件 2,552 条逐条生效（q / qzh / s / ansZh 与词库一致）",
+      QA_OVERRIDE.length === words.length && QA_OVERRIDE.every(o => {
+        const x = words.find(w => normW(w.w) === normW(o.w));
+        return x && x.q === o.q && x.qzh === o.qzh && x.s === o.s && x.ansZh === o.ansZh;
       }));
 
 // 1. 首页

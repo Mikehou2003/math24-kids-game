@@ -13,6 +13,12 @@
  *   每条回答都是完整句 + because 理由（官方评分明确要求给理由、不要用单词作答）。
  * 依据：Cambridge English《A2 Key for Schools Speaking test》官方说明。
  *
+ * 最终问答覆盖（最高优先级）：用户提供的两份附件合并成
+ *   data/source/qa-override.json（2,552 条 { no, w, q, qzh, s, ansZh }）。
+ *   构建时覆盖 q / qzh / s / ansZh，保留程序原有的 part / scene / say /
+ *   分类 / 难度 / 音标 / 搭配等元信息；SEMANTIC_FIX / FUNC_FIX / TEMPLATES
+ *   仍作为生成期兜底与历史安全记录，但其问答不再写入最终词库。
+ *
  * 运行：node scripts/build-words.mjs
  * ========================================================================= */
 import fs from "node:fs";
@@ -25,6 +31,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const A = JSON.parse(fs.readFileSync(path.join(ROOT, "data/source/ket2000.json"), "utf8"));
 const B = JSON.parse(fs.readFileSync(path.join(ROOT, "data/source/ket_a2_official.json"), "utf8"));
 const CORE = JSON.parse(fs.readFileSync(path.join(ROOT, "data/core-words.json"), "utf8"));
+/* 用户最终附件：两份 Excel 合并的 2,552 条最终问答（最高优先级覆盖数据源） */
+const QA_OVERRIDE = JSON.parse(fs.readFileSync(path.join(ROOT, "data/source/qa-override.json"), "utf8"));
 
 /* ---------- 11 大主题模块（来自 2000 词表的「主题模块」列） ---------- */
 const MODULES = [
@@ -818,6 +826,28 @@ for (const c of CORE) {
 /* ---------- 输出 ---------- */
 const list = [...words.values()].sort((a, b) => a.w.localeCompare(b.w, "en"));
 
+/* ---------- 用户最终附件问答覆盖（最高优先级） ----------
+ * data/source/qa-override.json 由「请直接生成#1-#1300 / #1301-#2552」两份
+ * 桌面 Excel 合并而成，2,552 条与词库逐行对齐（no 1..2552）。
+ * 覆盖 q / qzh / s / ansZh，并重算 szh；part / scene / say / cat / level /
+ * pos / ipa / col / ex / topic / src / core 等元信息一律保留程序原值。
+ * 这是生成期最后一道数据写入，之后才进入共享语义安全断言。 */
+const qaByWord = new Map(QA_OVERRIDE.map(x => [norm(x.w), x]));
+if (qaByWord.size !== QA_OVERRIDE.length) throw new Error("QA_OVERRIDE 存在重复词条");
+let qaHits = 0;
+for (const x of list) {
+  const o = qaByWord.get(norm(x.w));
+  if (!o) throw new Error(`QA_OVERRIDE 缺少词条：${x.w}`);
+  x.q = o.q;
+  x.qzh = o.qzh;
+  x.s = o.s;
+  x.ansZh = o.ansZh;
+  x.szh = `【${x.scene} · ${x.part}】${o.ansZh}`;
+  qaHits++;
+}
+if (qaHits !== list.length || QA_OVERRIDE.length !== list.length)
+  throw new Error(`QA_OVERRIDE 覆盖数不符：${qaHits}/${list.length}，源 ${QA_OVERRIDE.length}`);
+
 /* ---------- 语义安全网（构建期硬断言）----------
  * 四轮全库审查（含两轮双模型独立通读）发现的所有荒谬句 / 病句 / 答非所问 /
  * 不适龄模式，统一固化在 scripts/semantic-audit.mjs，由本脚本与
@@ -843,8 +873,10 @@ const header = `/* =============================================================
  *   q 考官/同伴提问（官方问法）/ qzh 考官提问的中文翻译 / s 考生完整回答，含目标词且可挖空
  *   ansZh 考生回答的纯中文句意翻译（气泡内直接显示在英文下面）
  *   szh 中文场景提示 / part Part 1|Part 2 / scene 话题场景 / say 口语中实际说的形式
- * 语义安全：负面 / 成人 / 危险 / 疾病 / 情绪类词见 scripts/semantic-fix.mjs，
- *   依据 Cambridge「In Use」系列教材例句逐条改写，回答合理且对孩子有积极教育意义。
+ * 问答数据源：data/source/qa-override.json（用户最终提供的两份附件，2,552 条全量覆盖）
+ *   构建期最高优先级覆盖 q/qzh/s/ansZh；元信息与英式发音仍由本脚本生成。
+ * 语义安全：scripts/semantic-fix.mjs 为历史五轮审查记录，最终问答仍受
+ *   scripts/semantic-audit.mjs 共享断言逐条复核（负面词零喜好句、无荒谬句、纯中文翻译）。
  * w 词条 / zh 中文 / cat 主题模块 / emoji
  * pos 词性 / level 难度 A1|A2|A2+ / ipa 英式音标 / col 常见搭配
  * ex 官方示例 / topic 官方主题 / src 来源 / core 是否手写精讲词
@@ -859,7 +891,7 @@ const wordsJs = "const KET_WORDS = [\n" + list.map(x => "  " + JSON.stringify(x)
 fs.writeFileSync(path.join(ROOT, "data/words.js"), header + catsJs + wordsJs, "utf8");
 
 const byLevel = {}, byCat = {}, bySrc = {}, byPart = {}, byScene = {};
-let fixHits = 0, semHits = 0, coreKept = 0, sayDiff = 0, leak = 0, special = 0;
+let fixHits = 0, semHits = 0, coreKept = 0, sayDiff = 0, leak = 0, special = 0, qaFinal = 0;
 for (const x of list) {
   byLevel[x.level] = (byLevel[x.level] || 0) + 1;
   byCat[x.cat] = (byCat[x.cat] || 0) + 1;
@@ -867,6 +899,7 @@ for (const x of list) {
   byPart[x.part] = (byPart[x.part] || 0) + 1;
   byScene[x.scene] = (byScene[x.scene] || 0) + 1;
   if (SEMANTIC_FIX[norm(x.w)]) semHits++;
+  if (qaByWord.has(norm(x.w))) qaFinal++;
   if (FUNC_FIX[norm(x.w)] || FUNC_FIX[x.w.toLowerCase().trim()]) fixHits++;
   if (x.core) coreKept++;
   if (x.say !== x.w) sayDiff++;
@@ -888,6 +921,7 @@ console.log("  功能词/感叹语/缩写手写句命中:", fixHits,
             "| 特殊组(感叹/缩写/短语动词):", special,
             "| say 与词条不同:", sayDiff,
             "| 提问泄题:", leak);
-console.log("  语义安全改写命中:", semHits,
+console.log("  历史语义安全改写表命中词:", semHits, "（最终问答已由附件覆盖）",
+            "| 附件问答全量覆盖:", qaFinal, "/", QA_OVERRIDE.length,
             "| ansZh 考生纯中文翻译:", list.filter(x => x.ansZh).length,
             "| 语义安全违规:", unsafe.length, "| 病句:", broken.length);

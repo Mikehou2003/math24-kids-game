@@ -2,10 +2,11 @@
  * -------------------------------------------------------------------------
  * 针对 2,552 词 + KET 口语情景对话：检查字段完整、分类/难度/环节/场景合法、
  * 考官提问不泄题、考官提问中文翻译 qzh 与考生回答中文翻译 ansZh 齐全且为纯中文、
- * 语义安全（负面语义词不得出现喜好句、205 条改写逐条生效）、
+ * 用户最终附件问答（data/source/qa-override.json）2,552 条逐条生效、
+ * 语义安全（负面语义词不得出现喜好句）、
  * 考生回答里能定位到 say 并挖出空（整词查找兼容短语/标点/重音）、句末标点、
  * 词条与 say 不含会破坏页面的字符、无重复，并打印完整构成统计。
- * 词库由 scripts/build-words.mjs 生成；改词请改生成脚本，不要手改 words.js。
+ * 词库由 scripts/build-words.mjs 生成；改词请改生成脚本/附件覆盖源，不要手改 words.js。
  * ------------------------------------------------------------------------- */
 import fs from "node:fs";
 import vm from "node:vm";
@@ -16,6 +17,7 @@ import { auditAll } from "./semantic-audit.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const code = fs.readFileSync(path.join(root, "data/words.js"), "utf8");
+const QA_OVERRIDE = JSON.parse(fs.readFileSync(path.join(root, "data/source/qa-override.json"), "utf8"));
 
 const ctx = vm.createContext({ module: { exports: {} }, console });
 vm.runInContext(code + "\n;this.__DATA__ = { KET_CATEGORIES, KET_WORDS };", ctx);
@@ -183,23 +185,28 @@ for (const p of audit.problems) {
 }
 console.log(`共享语义审计：${words.length} 词逐条复核 · 命中问题 ${audit.total} 条`);
 
-/* ---------- 语义安全改写表：逐条确认真的写进了词库 ---------- */
+/* ---------- 用户最终附件问答：逐条确认真的写进了词库 ----------
+ * 两份桌面 Excel 合并为 data/source/qa-override.json（2,552 条）。
+ * 逐条核对 q / qzh / s / ansZh 与词库一致，且每条的提问不泄题、回答可挖空。 */
 const byKey = new Map(words.map(w => [normKey(w.w), w]));
-for (const [k, f] of Object.entries(SEMANTIC_FIX)) {
-  const w = byKey.get(k);
-  if (!w) { errors.push(`SEMANTIC_FIX: 键 ${k} 在词库中不存在`); continue; }
-  if (w.s !== f.s) errors.push(`SEMANTIC_FIX: ${k} 的英文回答未写入词库 → ${w.s}`);
-  if (w.ansZh !== f.zh) errors.push(`SEMANTIC_FIX: ${k} 的中文翻译未写入词库 → ${w.ansZh}`);
-  if (w.q !== f.q) errors.push(`SEMANTIC_FIX: ${k} 的考官提问被改写 → ${w.q}`);
-  if (!f.s.toLowerCase().includes(String(w.say || w.w).toLowerCase()))
-    errors.push(`SEMANTIC_FIX: ${k} 的句子里找不到 say「${w.say}」 → ${f.s}`);
-  if (leakRe(String(w.say || w.w)).test(f.q))
-    errors.push(`SEMANTIC_FIX: ${k} 的考官提问泄题 → ${f.q}`);
-  if (!w.qzh || !/[\u4e00-\u9fff]/.test(w.qzh))
-    errors.push(`SEMANTIC_FIX: ${k} 的考官提问缺中文翻译`);
+let qaOk = 0;
+for (const o of QA_OVERRIDE) {
+  const w = byKey.get(normKey(o.w));
+  if (!w) { errors.push(`QA_OVERRIDE: 词条 ${o.w} 在词库中不存在`); continue; }
+  if (w.q !== o.q) errors.push(`QA_OVERRIDE: ${o.w} 的英文提问未写入词库 → ${w.q}`);
+  if (w.qzh !== o.qzh) errors.push(`QA_OVERRIDE: ${o.w} 的提问中文未写入词库 → ${w.qzh}`);
+  if (w.s !== o.s) errors.push(`QA_OVERRIDE: ${o.w} 的英文回答未写入词库 → ${w.s}`);
+  if (w.ansZh !== o.ansZh) errors.push(`QA_OVERRIDE: ${o.w} 的回答中文未写入词库 → ${w.ansZh}`);
+  if (!o.s.toLowerCase().includes(String(w.say || w.w).toLowerCase()))
+    errors.push(`QA_OVERRIDE: ${o.w} 的句子里找不到 say「${w.say}」 → ${o.s}`);
+  if (leakRe(String(w.say || w.w)).test(o.q))
+    errors.push(`QA_OVERRIDE: ${o.w} 的考官提问泄题 → ${o.q}`);
+  if (!o.qzh || !/[\u4e00-\u9fff]/.test(o.qzh))
+    errors.push(`QA_OVERRIDE: ${o.w} 的考官提问缺中文翻译`);
+  qaOk++;
 }
-if (stat.semFix !== Object.keys(SEMANTIC_FIX).length)
-  errors.push(`语义安全改写命中 ${stat.semFix} 条，但表里有 ${Object.keys(SEMANTIC_FIX).length} 条`);
+if (qaOk !== QA_OVERRIDE.length || QA_OVERRIDE.length !== words.length)
+  errors.push(`QA_OVERRIDE 覆盖数不符：生效 ${qaOk} / 源 ${QA_OVERRIDE.length} / 词库 ${words.length}`);
 
 /* ---------- 用户点名的关键词：逐条断言改写结果 ---------- */
 const FIX_ASSERT = [
@@ -228,7 +235,7 @@ console.log(`口语环节：Part 1 ${stat.part["Part 1"] || 0} · Part 2 ${stat.
 console.log(`话题场景：${Object.entries(stat.scene).map(([k, v]) => k + " " + v).join(" · ")}`);
 console.log(`元信息：英式音标 ${stat.ipa} · 常见搭配 ${stat.col} · 官方示例 ${stat.ex} · 官方主题 ${stat.topic} · 手写精讲 ${stat.core}`);
 console.log(`中文翻译：考官 qzh ${p(stat.qzh)}（${qZhMap.size} 种提问中文一致）· 考生 ansZh ${p(stat.ansZh)}`);
-console.log(`语义安全：改写表 ${Object.keys(SEMANTIC_FIX).length} 条全部生效 ${stat.semFix} 条 · 负面语义喜好句 ${stat.unsafe} 条`);
+console.log(`最终问答覆盖：附件 ${QA_OVERRIDE.length} 条逐条生效 ${qaOk} 条 · 历史语义安全改写表 ${Object.keys(SEMANTIC_FIX).length} 条（命中词 ${stat.semFix}）· 负面语义喜好句 ${stat.unsafe} 条`);
 console.log(`词条形态：多词短语/固定搭配 ${p(stat.phrase)} · 含标点或重音字符 ${stat.special} · say 与词条不同 ${stat.sayDiff}`);
 console.log(`口语回答：平均 ${(stat.lenSum / words.length).toFixed(1)} 词 · 最长 ${stat.lenMax} 词（${stat.lenMaxW}）· 超过 22 词 ${stat.longSentence} 条`);
 console.log(`拼写提示：词条含疑似美式拼写 ${stat.usSpell} 个（词表来自官方/教辅原文，不判错，仅供老师核对）`);
@@ -245,4 +252,4 @@ if (errors.length) {
   if (errors.length > 30) console.error(`  … 另有 ${errors.length - 30} 个问题`);
   process.exit(1);
 }
-console.log("\n✅ 全部通过：字段（含 qzh 考官中文 / ansZh 考生中文）、分类、难度、环节、场景、考官提问不泄题且中文一致、回答含目标词且可挖空、语义安全改写逐条生效、负面词零喜好句、句末标点、无重复。");
+console.log("\n✅ 全部通过：字段（含 qzh 考官中文 / ansZh 考生中文）、分类、难度、环节、场景、考官提问不泄题且中文一致、回答含目标词且可挖空、附件问答 2,552 条逐条生效、负面词零喜好句、句末标点、无重复。");
